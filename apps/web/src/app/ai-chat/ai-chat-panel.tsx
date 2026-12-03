@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
 import type { ChatEvent, ProposalDto } from '@miceplans/contracts';
 import { Input, toast, usePersisted } from '@miceplans/ui';
 import { ApiError, streamChat } from '@/lib/api';
@@ -116,7 +117,7 @@ export function AiChatPanel({ onClose, className }: { onClose?: () => void; clas
             </div>
           ) : (
             <div key={i} className="flex w-full flex-col items-start gap-[8.337px]">
-              {t.content.trim() ? <p className="w-full whitespace-pre-wrap text-2xs leading-[1.5] text-fg">{t.content}</p> : busy && !t.error && i === turns.length - 1 && <p className="text-2xs text-fg-secondary">{status ?? '생각하는 중…'}</p>}
+              {t.content.trim() ? <div className="agent-markdown w-full min-w-0 break-words text-2xs leading-[1.5] text-fg"><ReactMarkdown>{t.content}</ReactMarkdown></div> : busy && !t.error && i === turns.length - 1 && <p className="text-2xs text-fg-secondary">{status ?? '생각하는 중…'}</p>}
               {t.error && <p className="w-full text-2xs leading-[1.5] text-error">{t.error}</p>}
               {t.content.trim() && status && busy && i === turns.length - 1 && <p className="text-2xs text-fg-secondary">{status}</p>}
               {t.sources && t.sources.length > 0 && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canChangeEventPublicVisibility, canChangeEventStatus, canDeleteEvent, canEditEventItems, canManageMembers, canTransferPm } from './event-items';
+import { canChangeEventPublicVisibility, canChangeEventStatus, canDeleteEvent, canEditEventItems, canManageMembers, canChangeEventPm } from './event-items';
 
 describe('행사 권한 (명세 2.2)', () => {
   it('Program 이하 편집은 행사 멤버까지', () => {
@@ -20,10 +20,11 @@ describe('행사 권한 (명세 2.2)', () => {
     expect(canDeleteEvent('am')).toBe(false);
   });
   it('PM 넘기기는 현재 PM과 Super Admin (명세 F-02: 생성자는 PM이 된다)', () => {
-    expect(canTransferPm('pm')).toBe(true);
-    expect(canTransferPm('super_admin')).toBe(true);
-    expect(canTransferPm('am')).toBe(false);
-    expect(canTransferPm('member')).toBe(false);
-    expect(canTransferPm('staff')).toBe(false);
+    expect(canChangeEventPm('pm')).toBe(true);
+    expect(canChangeEventPm('super_admin')).toBe(true);
+    expect(canChangeEventPm('am')).toBe(true);
+    expect(canChangeEventPm('member')).toBe(true);
+    expect(canChangeEventPm('staff')).toBe(true);
+    expect(canChangeEventPm('client')).toBe(false);
   });
 });

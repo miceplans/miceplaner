@@ -40,8 +40,7 @@ export const canChangeEventStatus = (role: Role): boolean => MEMBER_MANAGERS.inc
 export const canDeleteEvent = (role: Role): boolean => role === 'super_admin' || role === 'pm';
 
 /**
- * PM 넘기기는 현재 행사의 PM만 할 수 있다. Super Admin이 행사를 만들면 그 행사의 PM이
- * 되므로(명세 F-02) Super Admin도 자기 행사의 PM을 넘길 수 있다. 다른 사람의 행사에서
- * Super Admin이 직접 넘기는 것은 여전히 허용하지 않는다 — 넘기려면 먼저 그 행사의 PM이어야 한다.
+ * PM 변경은 내부 직원 누구나 한다(2026-12-03 결정). 행사 멤버가 아니어도 되고, Client만 막는다.
+ * DB 함수 change_event_pm이 같은 규칙을 다시 강제한다.
  */
-export const canTransferPm = (role: Role): boolean => role === 'pm' || role === 'super_admin';
+export const canChangeEventPm = (role: Role): boolean => role !== 'client';

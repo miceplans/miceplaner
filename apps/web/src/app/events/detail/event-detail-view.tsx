@@ -28,8 +28,9 @@ import {
   useGetMe,
 } from '../../../lib/api/generated/endpoints';
 import { useQueryClient } from '@tanstack/react-query';
+import { BudgetCell } from '../../event-budget';
 import { DEFAULT_FILTER, FilterBar, applyFilter, type ItemFilter } from './event-filter';
-import { PmTransfer } from './pm-transfer';
+import { PmSelect } from './pm-select';
 import { LeadSelect } from './lead-select';
 import { StatusSelect } from './status-select';
 import { TaskBoard } from './task-board-view';
@@ -67,6 +68,7 @@ type EventInfo = {
   pm: string;
   am: string;
   design: string;
+  video: string;
   place: string;
   status: StatusKey;
   dday: string;
@@ -76,7 +78,7 @@ type EventInfo = {
 const EVENTS: Record<string, EventInfo> = {};
 
 /** 목업 데이터가 비어 있을 때(정적 프리렌더 포함) 보여 줄 빈 값이다. */
-const FALLBACK_EVENT: EventInfo = { name: '행사', period: '', client: '', pm: '', am: '', design: '', place: '', status: '진행중', dday: '', color: '#9aa0a6' };
+const FALLBACK_EVENT: EventInfo = { name: '행사', period: '', client: '', pm: '', am: '', design: '', video: '', place: '', status: '진행중', dday: '', color: '#9aa0a6' };
 
 const TABS_BY_TEAM = {
   planning: ['스케줄', '할 일', '문서', '통계', '제작물', '행사 정보', '인력'],
@@ -109,6 +111,7 @@ function toEventInfo(real: EventListItemDto): EventInfo {
     pm: real.pmName ?? '',
     am: real.amName ?? '',
     design: real.designName ?? '',
+    video: real.videoName ?? '',
     place: real.place,
     status: real.status,
     // 시작일만 보면 진행 중인 행사도 '종료'로 보여서 종료일까지 함께 본다.
@@ -330,12 +333,17 @@ export function EventDetailView() {
             {real ? <StatusSelect eventId={real.id} status={event.status} canChange={canManageClients} /> : <StatusPill status={event.status} />}
           </Prop>
           <Prop icon="prop-client" label="고객사"><ClientSelect value={clientLabel} accounts={clientAccounts.data ?? []} onChange={changeClient} /></Prop>
-          <Prop icon="prop-person" label="PM">{event.pm}</Prop>
+          <Prop icon="prop-person" label="PM">
+            {real ? <PmSelect eventId={eventId} label={event.pm} members={members.data} users={users.data} canChange={meId !== null} /> : event.pm}
+          </Prop>
           <Prop icon="prop-person" label="AM">
             {real ? <LeadSelect eventId={eventId} role="am" label={event.am} members={members.data} users={users.data} canManage={canManageClients} /> : event.am}
           </Prop>
           <Prop icon="prop-person" label="디자인">
             {real ? <LeadSelect eventId={eventId} role="design" label={event.design} members={members.data} users={users.data} canManage={canManageClients} /> : event.design}
+          </Prop>
+          <Prop icon="prop-person" label="영상">
+            {real ? <LeadSelect eventId={eventId} role="video" label={event.video} members={members.data} users={users.data} canManage={canManageClients} /> : event.video}
           </Prop>
           {invited.length > 0 && (
             <Prop icon="prop-person" label="초대됨">
@@ -350,6 +358,12 @@ export function EventDetailView() {
           )}
           <Prop icon="prop-period" label="기간">{event.period}</Prop>
           <Prop icon="prop-place" label="장소">{event.place}</Prop>
+          {real && (
+            <Prop icon="prop-budget" label="예산">
+              {/* 행사 멤버만 수정할 수 있고 서버도 같은 기준으로 막는다 (명세 3.2). */}
+              <BudgetCell eventId={real.id} budget={real.budget} canEdit={myRole !== null} />
+            </Prop>
+          )}
         </div>
 
         <div className="flex w-full items-center gap-[10px] pb-[4px]">
@@ -389,9 +403,6 @@ export function EventDetailView() {
         )}
         {tab === '인력' && isMember && (
           <div className="mt-[16px] flex w-full flex-col gap-[12px]">
-            <div className="flex justify-end">
-              <PmTransfer eventId={eventId} meId={meId} isPm={roleResolved && myRole === 'pm'} onTransferred={() => { void queryClient.invalidateQueries({ queryKey: getEventsGetQueryKey(eventId) }); }} />
-            </div>
             <EventMembers event={event} eventId={eventId} />
           </div>
         )}

@@ -2,9 +2,9 @@ import { BadRequestException, ForbiddenException, Inject, Injectable } from '@ne
 import { eventDto, eventListItemDto, eventMemberDto, type CreateEventBody, type ListEventsQuery, type SetEventPublicVisibilityBody, type UpdateEventBody } from '@miceplans/contracts';
 import {
   addEventMember, changeEventMemberRole, createEvent, eventRole, getEvent, getUserById, listEventClients, listEventMembers, listEvents,
-  removeEventMember, setEventClient, setEventPublicVisibility, softDeleteEvent, transferPm, updateEvent, withContext,
+  removeEventMember, setEventClient, setEventPublicVisibility, softDeleteEvent, changeEventPm, updateEvent, withContext,
 } from '@miceplans/db';
-import { canChangeEventPublicVisibility, canChangeEventStatus, canDeleteEvent, canEditEventItems, canManageMembers, canTransferPm } from '@miceplans/domain';
+import { canChangeEventPublicVisibility, canChangeEventStatus, canDeleteEvent, canEditEventItems, canManageMembers, canChangeEventPm } from '@miceplans/domain';
 import type { Pool, PoolClient } from '@miceplans/db';
 import { AuthUser, requireInternal } from '../common/auth';
 import { assertFound, assertOk, mapDbError, versionConflictError } from '../common/http';
@@ -102,7 +102,7 @@ export class EventsService {
   }
 
   /** 멤버 추가는 PM·AM(과 Super Admin)만 하고 당사자에게 알림이 간다 (명세 2.2, F-06). */
-  async addMember(user: AuthUser, eventId: string, targetUserId: string, role: 'pm' | 'am' | 'design' | 'member') {
+  async addMember(user: AuthUser, eventId: string, targetUserId: string, role: 'pm' | 'am' | 'design' | 'video' | 'member') {
     requireInternal(user);
     const row = await this.run(user, async (db) => {
       await this.requireEvent(db, eventId);
@@ -116,7 +116,7 @@ export class EventsService {
     return eventMemberDto.parse(row);
   }
 
-  async changeMemberRole(user: AuthUser, eventId: string, targetUserId: string, role: 'pm' | 'am' | 'design' | 'member') {
+  async changeMemberRole(user: AuthUser, eventId: string, targetUserId: string, role: 'pm' | 'am' | 'design' | 'video' | 'member') {
     requireInternal(user);
     const row = await this.run(user, async (db) => {
       await this.requireEvent(db, eventId);
@@ -129,18 +129,23 @@ export class EventsService {
     return eventMemberDto.parse(row);
   }
 
-  /** 현재 PM이 기존 행사 멤버에게 역할을 넘기고, 본인은 일반 멤버로 남는다. 양쪽에 알림이 간다 (F-06). */
+  /** 내부 직원 누구나 PM을 바꾼다. 새 PM은 멤버가 아니면 추가되고 기존 PM은 일반 멤버가 된다. 양쪽에 알림이 간다 (F-06). */
   async transferPm(user: AuthUser, eventId: string, targetUserId: string) {
     requireInternal(user);
-    const rows = await this.run(user, async (db) => {
+    const { rows, previous } = await this.run(user, async (db) => {
       await this.requireEvent(db, eventId);
-      await this.requireRole(db, eventId, canTransferPm, 'PM만 역할을 넘길 수 있다');
-      if (!(await transferPm(db, eventId, user.userId, targetUserId))) throw new ForbiddenException('그 행사의 PM만 다른 멤버에게 PM을 넘길 수 있다');
-      return listEventMembers(db, eventId);
+      await this.requireRole(db, eventId, canChangeEventPm, '[403] PM은 내부 직원만 바꿀 수 있습니다.');
+      const previous = await changeEventPm(db, eventId, targetUserId);
+      return { rows: await listEventMembers(db, eventId), previous };
     });
     this.rt.eventChanged(eventId);
+    this.rt.grantEventMemberAccess(eventId, targetUserId);
+    await this.collab.revalidateEventAccess(eventId, targetUserId);
     this.rt.notification(targetUserId);
-    this.rt.notification(user.userId);
+    for (const userId of previous) {
+      this.rt.notification(userId);
+      await this.collab.revalidateEventAccess(eventId, userId);
+    }
     return rows.map((r) => eventMemberDto.parse(r));
   }
 

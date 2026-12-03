@@ -7,6 +7,7 @@ import {
   desktopNotificationsEnabled,
   disableDesktopNotifications,
   enableDesktopNotifications,
+  desktopNotificationsSupported,
   isDesktopShell,
 } from '@/lib/desktop';
 
@@ -16,8 +17,9 @@ export function DesktopNotificationToggle() {
 
   useEffect(() => {
     const refresh = () => {
-      setAvailable(isDesktopShell());
-      setEnabled(desktopNotificationsEnabled());
+      setAvailable(desktopNotificationsSupported());
+      // 브라우저에서 권한이 없으면 실제로 표시되지 않으므로 꺼진 것으로 보여 준다.
+      setEnabled(desktopNotificationsEnabled() && (isDesktopShell() || Notification.permission === 'granted'));
     };
     refresh();
     window.addEventListener(DESKTOP_NOTIFICATION_CHANGE, refresh);
@@ -35,7 +37,8 @@ export function DesktopNotificationToggle() {
           return;
         }
         void enableDesktopNotifications().then((granted) => {
-          if (!granted) toast.error('[403] 운영체제 알림 권한이 필요합니다.');
+          setEnabled(granted);
+          if (!granted) toast.error('[403] 운영체제 또는 브라우저의 알림 권한이 필요합니다.');
         });
       }}
       className="flex h-[30px] items-center rounded-sm border border-solid border-border bg-surface px-[11px] text-xs font-medium text-fg-secondary"

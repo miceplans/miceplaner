@@ -76,13 +76,13 @@ export class EventsController {
     @Auth() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('userId', ParseUUIDPipe) userId: string,
-    @ZodBody(changeEventMemberRoleBody) body: { role: 'pm' | 'am' | 'design' | 'member' },
+    @ZodBody(changeEventMemberRoleBody) body: { role: 'pm' | 'am' | 'design' | 'video' | 'member' },
   ) {
     return this.events.changeMemberRole(user, id, userId, body.role);
   }
 
   @Post(':id/transfer-pm')
-  @ApiOperation({ summary: 'PM 넘기기 (현재 PM은 일반 멤버가 됨, 감사 로그 대상)' })
+  @ApiOperation({ summary: 'PM 변경 (내부 직원 누구나, 기존 PM은 일반 멤버가 됨, 감사 로그 대상)' })
   @Returns('EventMemberDto', { array: true, created: true })
   transferPm(@Auth() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @ZodBody(transferPmBody) body: TransferPmBody) {
     return this.events.transferPm(user, id, body.userId);

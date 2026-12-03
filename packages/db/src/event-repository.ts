@@ -5,20 +5,24 @@ import { isRole, type EventStatus, type Role } from '@miceplans/domain';
 export type EventRow = {
   id: string; clientId: string; name: string; startDate: string; endDate: string; place: string; status: EventStatus;
   priority: boolean; color: string | null; budget: number | null; publicVisible: boolean; version: number; createdBy: string | null; createdAt: string; updatedAt: string;
-  clientName: string; pmName: string | null; amName: string | null; designName: string | null;
+  clientName: string; pmName: string | null; amName: string | null; designName: string | null; videoName: string | null;
+  /** 요청한 사용자가 이 행사의 멤버(역할 무관)인지 */
+  isMember: boolean;
 };
 
 const COLUMNS = `id, client_id AS "clientId", name, to_char(start_date, 'YYYY-MM-DD') AS "startDate", to_char(end_date, 'YYYY-MM-DD') AS "endDate",
   place, status, priority, color, budget::float8 AS budget, public_visible AS "publicVisible", version, created_by AS "createdBy", ${isoTs('created_at', 'createdAt')}, ${isoTs('updated_at', 'updatedAt')}`;
 
-// 목록·상세는 고객사 이름과 PM·AM·디자인 담당 이름까지 함께 보여 준다. 고객사는 삭제돼도 행사가
+// 목록·상세는 고객사 이름과 PM·AM·디자인·영상 담당 이름, 요청자의 멤버 여부까지 함께 보여 준다. 고객사는 삭제돼도 행사가
 // 사라지지 않게 LEFT JOIN으로 건다(삭제된 고객사는 RLS로 이름이 null이 된다).
 const SELECT_COLUMNS = `e.id, e.client_id AS "clientId", e.name, to_char(e.start_date, 'YYYY-MM-DD') AS "startDate", to_char(e.end_date, 'YYYY-MM-DD') AS "endDate",
   e.place, e.status, e.priority, e.color, e.budget::float8 AS budget, e.public_visible AS "publicVisible", e.version, e.created_by AS "createdBy", ${isoTs('e.created_at', 'createdAt')}, ${isoTs('e.updated_at', 'updatedAt')},
   c.name AS "clientName",
   (SELECT string_agg(u.name, ', ' ORDER BY u.name) FROM event_members m JOIN users u ON u.id = m.user_id WHERE m.event_id = e.id AND m.role = 'pm') AS "pmName",
   (SELECT string_agg(u.name, ', ' ORDER BY u.name) FROM event_members m JOIN users u ON u.id = m.user_id WHERE m.event_id = e.id AND m.role = 'am') AS "amName",
-  (SELECT string_agg(u.name, ', ' ORDER BY u.name) FROM event_members m JOIN users u ON u.id = m.user_id WHERE m.event_id = e.id AND m.role = 'design') AS "designName"`;
+  (SELECT string_agg(u.name, ', ' ORDER BY u.name) FROM event_members m JOIN users u ON u.id = m.user_id WHERE m.event_id = e.id AND m.role = 'design') AS "designName",
+  (SELECT string_agg(u.name, ', ' ORDER BY u.name) FROM event_members m JOIN users u ON u.id = m.user_id WHERE m.event_id = e.id AND m.role = 'video') AS "videoName",
+  EXISTS (SELECT 1 FROM event_members m WHERE m.event_id = e.id AND m.user_id = app_user_id()) AS "isMember"`;
 
 const FROM = `FROM events e LEFT JOIN clients c ON c.id = e.client_id`;
 
@@ -111,7 +115,7 @@ export async function eventRole(client: PoolClient, eventId: string): Promise<Ro
   return isRole(role) ? role : 'staff';
 }
 
-export type EventMemberRole = 'pm' | 'am' | 'design' | 'member';
+export type EventMemberRole = 'pm' | 'am' | 'design' | 'video' | 'member';
 export type EventMemberRow = { eventId: string; userId: string; role: EventMemberRole };
 
 export async function listEventMembers(client: PoolClient, eventId: string): Promise<EventMemberRow[]> {
@@ -148,28 +152,13 @@ export async function changeEventMemberRole(client: PoolClient, actorId: string,
 }
 
 /**
- * PM 권한을 다른 기존 행사 멤버에게 넘긴다. 새 PM을 먼저 지정해 최소 한 명 PM
- * 제약을 만족시킨 뒤, 요청자를 일반 멤버로 바꾼다. 호출자는 withContext 트랜잭션 안의 PM이다.
+ * 행사 PM을 바꾼다. 내부 직원 누구나 할 수 있고(2026-12-03 결정), 새 PM은 멤버가 아니면 추가되며
+ * 기존 PM은 일반 멤버가 된다. 권한·감사 로그·알림은 DB 함수 change_event_pm이 한 번에 처리한다.
+ * 반환값은 일반 멤버로 바뀐 기존 PM들의 ID다.
  */
-export async function transferPm(client: PoolClient, eventId: string, fromUserId: string, toUserId: string): Promise<boolean> {
-  if (fromUserId === toUserId) return false;
-  const promoted = await client.query<EventMemberRow>(
-    `UPDATE event_members SET role = 'pm'
-     WHERE event_id = $1 AND user_id = $2
-     RETURNING event_id AS "eventId", user_id AS "userId", role`,
-    [eventId, toUserId],
-  );
-  if (!promoted.rows[0]) return false;
-  const demoted = await client.query<EventMemberRow>(
-    `UPDATE event_members SET role = 'member'
-     WHERE event_id = $1 AND user_id = $2 AND role = 'pm'
-     RETURNING event_id AS "eventId", user_id AS "userId", role`,
-    [eventId, fromUserId],
-  );
-  if (!demoted.rows[0]) return false;
-  await client.query(`INSERT INTO audit_log (event_id, actor_id, action, detail) VALUES ($1, $2, 'member.pm.transfer', $3)`, [eventId, fromUserId, JSON.stringify({ fromUserId, toUserId })]);
-  await notifyPmTransferred(client, eventId, fromUserId, toUserId);
-  return true;
+export async function changeEventPm(client: PoolClient, eventId: string, toUserId: string): Promise<string[]> {
+  const { rows } = await client.query<{ userId: string }>(`SELECT change_event_pm($1, $2) AS "userId"`, [eventId, toUserId]);
+  return rows.map((r) => r.userId);
 }
 
 /** 지정된 Client 목록. 조회는 행사 관리자만 한다 (RLS). */
@@ -193,16 +182,6 @@ async function notifyMemberChanged(client: PoolClient, eventId: string, userId: 
   const { rows } = await client.query<{ name: string }>(`SELECT name FROM events WHERE id = $1`, [eventId]);
   const title = rows[0]?.name ?? '행사';
   await client.query(`INSERT INTO notifications (recipient_id, event_id, kind, title) VALUES ($1, $2, 'member_changed', $3)`, [userId, eventId, `${title} (${change === 'add' ? '추가' : '삭제'})`]);
-}
-
-/** PM 넘기기는 멤버 추가가 아니므로 넘긴 사람과 넘겨받은 사람 양쪽에 알림을 남긴다 (명세 F-06). */
-async function notifyPmTransferred(client: PoolClient, eventId: string, fromUserId: string, toUserId: string) {
-  const { rows } = await client.query<{ name: string }>(`SELECT name FROM events WHERE id = $1`, [eventId]);
-  const title = rows[0]?.name ?? '행사';
-  await client.query(
-    `INSERT INTO notifications (recipient_id, event_id, kind, title) VALUES ($1, $2, 'pm_transferred', $3), ($4, $2, 'pm_transferred', $5)`,
-    [toUserId, eventId, `${title}에서 PM을 넘겨받았습니다`, fromUserId, `${title}에서 PM을 넘겼습니다`],
-  );
 }
 
 // ── 사용자·고객사 조회 ──────────────────────────────────────────────────────

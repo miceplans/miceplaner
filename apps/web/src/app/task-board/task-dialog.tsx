@@ -8,6 +8,7 @@ export function TaskDialog({
   mode,
   columns,
   events,
+  assignees,
   initial,
   defaultStatus = '할 일',
   defaultEvent,
@@ -17,6 +18,7 @@ export function TaskDialog({
   mode: 'add' | 'edit';
   columns: Column[];
   events: EventOption[];
+  assignees: string[];
   initial?: TaskFormValues;
   defaultStatus?: string;
   defaultEvent: string;
@@ -84,7 +86,7 @@ export function TaskDialog({
         <label className={label}>
           일정
           {/* 할 일은 스케줄 아래에 있으므로 일정은 추가할 때만 고른다. 같은 이름의 스케줄이 없으면 새로 만든다. */}
-          <Input value={schedule} onChange={(e) => setSchedule(e.target.value)} placeholder="예: 리허설" disabled={mode === 'edit'} className="w-full" />
+          <Input value={schedule} onChange={(e) => setSchedule(e.target.value)} disabled={mode === 'edit'} className="w-full" />
         </label>
         <div className="flex gap-[12px]">
           <label className={`${label} flex-1`}>
@@ -104,7 +106,13 @@ export function TaskDialog({
           </label>
           <label className={`${label} flex-1`}>
             담당자
-            <Input value={who} onChange={(e) => setWho(e.target.value)} placeholder="담당자 이름" className="w-full" />
+            <Select value={who} onChange={(e) => setWho(e.target.value)} className="w-full">
+              <option value="">미배정</option>
+              {who && !assignees.includes(who) ? <option value={who}>{who}</option> : null}
+              {assignees.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </Select>
           </label>
         </div>
         <div className="flex justify-end gap-[8px]">

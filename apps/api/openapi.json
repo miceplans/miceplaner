@@ -673,7 +673,7 @@
             }
           }
         },
-        "summary": "PM 넘기기 (현재 PM은 일반 멤버가 됨, 감사 로그 대상)",
+        "summary": "PM 변경 (내부 직원 누구나, 기존 PM은 일반 멤버가 됨, 감사 로그 대상)",
         "tags": [
           "events"
         ]
@@ -3865,6 +3865,13 @@
           "designName": {
             "nullable": true,
             "type": "string"
+          },
+          "videoName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "isMember": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -3885,7 +3892,9 @@
           "clientName",
           "pmName",
           "amName",
-          "designName"
+          "designName",
+          "videoName",
+          "isMember"
         ],
         "additionalProperties": false
       },
@@ -4035,6 +4044,7 @@
               "pm",
               "am",
               "design",
+              "video",
               "member"
             ]
           }
@@ -4061,6 +4071,7 @@
               "pm",
               "am",
               "design",
+              "video",
               "member"
             ]
           }
@@ -4080,6 +4091,7 @@
               "pm",
               "am",
               "design",
+              "video",
               "member"
             ]
           }

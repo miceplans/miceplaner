@@ -28,9 +28,11 @@ function toRow(event: EventListItemDto): EventRow {
     client: event.clientName ?? '',
     pm: event.pmName ?? '',
     am: event.amName ?? '',
-    design: '',
+    design: event.designName ?? '',
+    video: event.videoName ?? '',
     status: event.status,
     place: event.place,
+    budget: event.budget,
   };
 }
 
@@ -65,7 +67,7 @@ export default function HomePage() {
         ) : (
           <div className="flex w-full flex-col gap-[24px]">
             <EventTable key={tab} initial={shown} />
-            <ScheduleViewCalendar gridGap={19} padX={20} />
+            <ScheduleViewCalendar dashboard gridGap={19} padX={20} />
           </div>
         )}
       </div>

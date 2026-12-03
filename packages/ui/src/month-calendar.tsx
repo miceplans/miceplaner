@@ -55,8 +55,11 @@ type TodoDotSeg = { kind: 'todoDot'; todo: PersonalTodo; start: number; end: num
 type EventBarSeg = { kind: 'eventBar'; event: CalendarEvent; start: number; end: number; lane: number; contFrom: boolean; contTo: boolean };
 type LaneEntry = ({ kind: 'chip' } & Segment) | TodoBarSeg | TodoDotSeg | EventBarSeg;
 
-/** 월간 캘린더에 기간 막대로 표시할 행사. 날짜는 YYYY-MM-DD이고 end는 종료일(포함)이다. */
-export type CalendarEvent = { id: string; title: string; start: string; end: string; color?: string | null; href?: string };
+/**
+ * 월간 캘린더에 기간 막대로 표시할 항목. 날짜는 YYYY-MM-DD이고 end는 종료일(포함)이다.
+ * soft면 행사 기간이 아닌 행사의 스케줄·할 일로 보고, 행사 색을 옅게 깐 막대로 그린다.
+ */
+export type CalendarEvent = { id: string; title: string; start: string; end: string; color?: string | null; href?: string; soft?: boolean };
 
 /**
  * 한 주의 레인 항목을 모은다. 행사 칩의 연속 날짜, 기간이 있는 내 할 일(빗금 바), 마감일만 있는 내 할 일(빗금 동그라미)을
@@ -194,17 +197,27 @@ function TodoBar({ seg, onClick }: { seg: TodoBarSeg; onClick: (e: MouseEvent<HT
   );
 }
 
-/** 행사 기간 막대: 행사 색으로 칠하고, 링크가 있으면 행사 상세로 이동한다. */
+/**
+ * 행사 기간 막대: 행사 색으로 칠하고, 링크가 있으면 행사 상세로 이동한다.
+ * 행사의 스케줄·할 일(soft)은 행사 색을 옅게 깔고 글자를 행사 색으로 써서 행사 기간 막대와 구분한다.
+ */
 function EventBar({ seg }: { seg: EventBarSeg }): ReactNode {
   const { event } = seg;
+  const color = event.color ?? null;
+  const style = event.soft
+    ? { backgroundColor: color ? `color-mix(in srgb, ${color} 18%, transparent)` : undefined, color: color ?? undefined }
+    : { backgroundColor: color ?? undefined };
+  const tone = event.soft
+    ? `font-medium ${color ? '' : 'bg-brand-tint text-brand'}`
+    : `font-semibold text-fg-inverse ${color ? '' : 'bg-brand-pink'}`;
   return (
     <a
       href={event.href}
       onClick={(e) => e.stopPropagation()}
       aria-label={event.title}
       title={event.title}
-      style={{ gridColumn: `${seg.start + 1} / ${seg.end + 2}`, gridRow: seg.lane + 1, backgroundColor: event.color ?? undefined }}
-      className={`pointer-events-auto flex h-[20px] min-w-0 cursor-pointer items-center px-[6px] text-2xs font-semibold text-fg-inverse no-underline hover:opacity-80 ${event.color ? '' : 'bg-brand-pink'} ${
+      style={{ gridColumn: `${seg.start + 1} / ${seg.end + 2}`, gridRow: seg.lane + 1, ...style }}
+      className={`pointer-events-auto flex h-[20px] min-w-0 cursor-pointer items-center px-[6px] text-2xs no-underline hover:opacity-80 ${tone} ${
         seg.contFrom ? 'ml-0 rounded-l-none' : 'ml-[4px] rounded-l-xs'
       } ${seg.contTo ? 'mr-0 rounded-r-none' : 'mr-[4px] rounded-r-xs'}`}
     >

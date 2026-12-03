@@ -15,7 +15,7 @@ export function ClientSelect({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+    <div className="relative -ml-[8px]" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       <button
         type="button"
         aria-haspopup="listbox"

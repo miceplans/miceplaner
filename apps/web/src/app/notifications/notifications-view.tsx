@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { DesktopNotificationToggle } from '../desktop-notification-toggle';
 import { ApiError } from '../../lib/api';
-import { isDesktopShell } from '../../lib/desktop';
+import { desktopNotificationsSupported } from '../../lib/desktop';
 import { getNotificationsListQueryKey, useApproveClientApplication, useNotificationsList } from '../../lib/api/generated/endpoints';
 import type { NotificationsListParams } from '../../lib/api/generated/model';
 import type { NotificationDto } from '@miceplans/contracts';
@@ -136,10 +136,10 @@ export function NotificationsView() {
             {settingsOpen && (
               <div role="menu" className="absolute right-0 top-full z-20 mt-[4px] flex w-[220px] flex-col gap-[6px] rounded-lg bg-surface p-[10px] shadow-card">
                 <p className="m-0 text-xs font-semibold text-fg-secondary">알림 설정</p>
-                {isDesktopShell() ? (
+                {desktopNotificationsSupported() ? (
                   <DesktopNotificationToggle />
                 ) : (
-                  <p className="m-0 text-xs text-fg-tertiary">데스크톱 앱에서 데스크톱 알림을 켜고 끌 수 있습니다.</p>
+                  <p className="m-0 text-xs text-fg-tertiary">이 브라우저는 데스크톱 알림을 지원하지 않습니다.</p>
                 )}
               </div>
             )}

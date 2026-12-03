@@ -13,5 +13,6 @@ export const ChangeEventMemberRoleBodyRole = {
   pm: 'pm',
   am: 'am',
   design: 'design',
+  video: 'video',
   member: 'member',
 } as const;
