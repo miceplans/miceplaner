@@ -7,6 +7,7 @@ import { Checkbox, DatePicker, Dialog, Input, Select, StatusPill, type StatusKey
 import { createPersistedStore, usePersisted } from '@miceplans/ui/persisted-store';
 import { EMPTY_ATTR, type EventAttrType, useEventAttrs } from './event-attrs';
 import { eventColor } from '../lib/event-color';
+import { BudgetCell } from './event-budget';
 
 const A = '/assets/schedule';
 
@@ -34,7 +35,7 @@ function applyOrder<T extends { id: string }>(list: T[], ids: string[]): T[] {
   return [...ordered, ...list.filter((item) => !ids.includes(item.id))];
 }
 
-export type EventRow = { id: string; name: string; dot?: string; color?: string | null; startDate: string; endDate: string; priority?: boolean; client: string; pm: string; am: string; design: string; video: string; status: StatusKey; place: string; budget?: string };
+export type EventRow = { id: string; name: string; dot?: string; color?: string | null; startDate: string; endDate: string; priority?: boolean; client: string; pm: string; am: string; design: string; video: string; status: StatusKey; place: string; /** 서버 행사의 예산(원). 화면에서만 추가한 행은 undefined다. */ budget?: number | null };
 
 type ColKey = 'period' | 'client' | 'pm' | 'am' | 'design' | 'video' | 'status' | 'place';
 
@@ -215,7 +216,7 @@ export function EventTable({ initial, adding: controlledAdding, onAddingChange }
           );
         })}
         {attrs.columns.map((col) => (
-          <div key={col.id} className="flex h-full w-[110px] items-center px-[16px]">
+          <div key={col.id} className={`flex h-full items-center px-[16px] ${col.id === 'budget' ? 'w-[140px]' : 'w-[110px]'}`}>
             <span className="mr-[5px] text-[11px] text-fg-tertiary">{attrType(col.type).mark}</span>
             <span className="whitespace-nowrap">{col.label}</span>
           </div>
@@ -277,12 +278,13 @@ export function EventTable({ initial, adding: controlledAdding, onAddingChange }
                 </div>
               ))}
               {attrs.columns.map((col) => (
-                <div key={col.id} className="flex h-full w-[110px] items-center px-[16px]">
-                  <AttrCell
-                    type={col.type}
-                    value={attrs.getValue(e.id, col.id) ?? (e as unknown as Record<string, string | undefined>)[col.id]}
-                    onSave={(v) => attrs.setValue(e.id, col.id, v)}
-                  />
+                <div key={col.id} className={`flex h-full items-center px-[16px] ${col.id === 'budget' ? 'w-[140px]' : 'w-[110px]'}`}>
+                  {/* 예산 열은 서버의 events.budget을 읽고 쓴다. 화면에서만 추가한 행은 기존처럼 로컬 값을 쓴다. */}
+                  {col.id === 'budget' && e.budget !== undefined ? (
+                    <BudgetCell eventId={e.id} budget={e.budget} />
+                  ) : (
+                    <AttrCell type={col.type} value={attrs.getValue(e.id, col.id)} onSave={(v) => attrs.setValue(e.id, col.id, v)} />
+                  )}
                 </div>
               ))}
               <div className="h-full w-[36px] shrink-0" />

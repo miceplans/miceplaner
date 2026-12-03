@@ -28,6 +28,7 @@ import {
   useGetMe,
 } from '../../../lib/api/generated/endpoints';
 import { useQueryClient } from '@tanstack/react-query';
+import { BudgetCell } from '../../event-budget';
 import { DEFAULT_FILTER, FilterBar, applyFilter, type ItemFilter } from './event-filter';
 import { PmSelect } from './pm-select';
 import { LeadSelect } from './lead-select';
@@ -357,6 +358,12 @@ export function EventDetailView() {
           )}
           <Prop icon="prop-period" label="기간">{event.period}</Prop>
           <Prop icon="prop-place" label="장소">{event.place}</Prop>
+          {real && (
+            <Prop icon="prop-budget" label="예산">
+              {/* 행사 멤버만 수정할 수 있고 서버도 같은 기준으로 막는다 (명세 3.2). */}
+              <BudgetCell eventId={real.id} budget={real.budget} canEdit={myRole !== null} />
+            </Prop>
+          )}
         </div>
 
         <div className="flex w-full items-center gap-[10px] pb-[4px]">

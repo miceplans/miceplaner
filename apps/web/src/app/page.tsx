@@ -32,6 +32,7 @@ function toRow(event: EventListItemDto): EventRow {
     video: event.videoName ?? '',
     status: event.status,
     place: event.place,
+    budget: event.budget,
   };
 }
 
