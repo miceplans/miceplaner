@@ -89,6 +89,7 @@ export function TaskBoard() {
 
   const userNameById = useMemo(() => new Map((users.data ?? []).map((u) => [u.id, u.name])), [users.data]);
   const userIdByName = useMemo(() => new Map((users.data ?? []).map((u) => [u.name, u.id])), [users.data]);
+  const assigneeNames = useMemo(() => (users.data ?? []).map((u) => u.name).sort((a, b) => a.localeCompare(b, 'ko')), [users.data]);
 
   const tasks: Task[] = useMemo(() => {
     const list: Task[] = [];
@@ -327,7 +328,6 @@ export function TaskBoard() {
                   <span className={`flex h-[22px] shrink-0 items-center justify-center rounded-lg px-[6px] text-2xs font-semibold whitespace-nowrap ${avatarTone(task.who || '?')}`}>{task.who || '미배정'}</span>
                 </div>
               ))}
-              {!sortedTasks.length && <p className="m-0 px-[16px] py-[20px] text-base text-fg-tertiary">표시할 할 일이 없습니다.</p>}
             </div>
           </div>
         </div>
@@ -337,6 +337,7 @@ export function TaskBoard() {
           mode="add"
           columns={columns}
           events={SORTED_EVENTS}
+          assignees={assigneeNames}
           defaultStatus={dialog.status}
           defaultEvent={event === ALL ? (SORTED_EVENTS[0]?.name ?? '') : event}
           onCancel={() => setDialog(null)}
@@ -348,6 +349,7 @@ export function TaskBoard() {
           mode="edit"
           columns={columns}
           events={SORTED_EVENTS}
+          assignees={assigneeNames}
           initial={{
             title: editTarget.task.title,
             event: editTarget.task.event,
