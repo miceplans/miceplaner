@@ -70,6 +70,14 @@ export class AuthController {
     await this.auth.changePassword(user.userId, body);
   }
 
+  @Post('refresh')
+  @HttpCode(200)
+  @ApiOperation({ summary: '자동 로그인 세션을 30일 연장한 새 토큰을 받는다', operationId: 'refreshSession' })
+  @ApiOkResponse({ schema: { $ref: '#/components/schemas/AuthSessionDto' } })
+  refresh(@Auth() user: AuthUser) {
+    return this.auth.refresh(user.userId);
+  }
+
   @Get('me')
   @ApiOperation({ summary: '현재 세션 사용자', operationId: 'getMe' })
   @ApiOkResponse({ schema: { $ref: '#/components/schemas/UserDto' } })

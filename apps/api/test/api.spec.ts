@@ -99,6 +99,21 @@ describe('인증 (F-01)', () => {
     await api().post('/auth/login').send({ email: 'new@x.test', password: 'wrong-password' }).expect(401);
     await api().post('/auth/login').send({ email: 'nobody@x.test', password: 'wrong-password' }).expect(401);
   });
+  it('자동 로그인을 고르면 30일, 아니면 12시간짜리 세션 토큰을 받는다', async () => {
+    const lifetime = (token: string) => {
+      const payload = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()) as { iat: number; exp: number };
+      return payload.exp - payload.iat;
+    };
+    const plain = await api().post('/auth/login').send({ email: 'new@x.test', password: 'long-enough-pw' }).expect(200);
+    expect(lifetime(plain.body.accessToken)).toBe(12 * 3600);
+    const remembered = await api().post('/auth/login').send({ email: 'new@x.test', password: 'long-enough-pw', remember: true }).expect(200);
+    expect(lifetime(remembered.body.accessToken)).toBe(30 * 24 * 3600);
+    await api().get('/auth/me').set({ Authorization: `Bearer ${remembered.body.accessToken}` }).expect(200);
+    const renewed = await api().post('/auth/refresh').set({ Authorization: `Bearer ${remembered.body.accessToken}` }).expect(200);
+    expect(lifetime(renewed.body.accessToken)).toBe(30 * 24 * 3600);
+    expect(renewed.body.user).toMatchObject({ email: 'new@x.test' });
+    await api().post('/auth/refresh').expect(401);
+  });
   it('비밀번호가 없는 기존 계정은 가입으로 비밀번호를 설정하고, 로그인 실패 후에도 다시 로그인할 수 있다', async () => {
     await api().post('/auth/register').send({ email: 'pm@x.test', password: 'pm-long-password' }).expect(201);
     for (let i = 0; i < 5; i += 1) await api().post('/auth/login').send({ email: 'pm@x.test', password: 'bad-password-x' }).expect(401);

@@ -47,7 +47,7 @@ export class AuthService {
       const set = await withContext(this.pool, this.ctx(user.id), (db) => setInitialPasswordHash(db, user.id, passwordHash));
       if (!set) throw new ConflictException('[409] 이미 가입된 이메일입니다.');
     }
-    return this.session(user);
+    return this.session(user, body.remember);
   }
 
   async login(body: LoginBody) {
@@ -64,7 +64,7 @@ export class AuthService {
     if (found.user.employmentStatus !== 'active') throw new ForbiddenException('[403] 퇴사 처리된 계정입니다.');
     // 퇴사 등으로 하이웍스 구성원에서 빠진 계정은 로그인할 수 없다.
     if (!(await this.hiworks.findMember(found.user.email))) throw new ForbiddenException('[403] 하이웍스 구성원이 아닙니다.');
-    return this.session(found.user);
+    return this.session(found.user, body.remember);
   }
 
   /** Client는 하이웍스 검증 없이, 승인된 Client 역할 계정만 포털 전용 로그인으로 쓴다. */
@@ -75,7 +75,7 @@ export class AuthService {
     });
     const hash = found?.hash ?? (await (this.dummyHash ??= hashPassword(randomUUID())));
     if (!found?.hash || !(await verifyPassword(body.password, hash)) || found.user.role !== 'client') throw new UnauthorizedException(INVALID);
-    return this.session(found.user);
+    return this.session(found.user, body.remember);
   }
 
   /** 공개 신청은 곧바로 계정을 만들지 않는다. 모든 Super Admin에게 내부 알림을 남긴다. */
@@ -124,6 +124,17 @@ export class AuthService {
     await withContext(this.pool, this.ctx(userId), (db) => setPasswordHash(db, userId, hash));
   }
 
+  /**
+   * 자동 로그인 세션을 연장한다. 앱을 쓰는 동안에는 30일 만료로 끊기지 않게 새 토큰을 준다.
+   * 로그인과 같이 내부 사용자는 하이웍스 구성원인지 다시 확인한다 (재직 상태는 가드가 확인한다).
+   */
+  async refresh(userId: string) {
+    const user = await withContext(this.pool, this.ctx(userId), (db) => getUserById(db, userId));
+    if (!user) throw new UnauthorizedException('[401] 사용자를 찾을 수 없습니다.');
+    if (user.role !== 'client' && !(await this.hiworks.findMember(user.email))) throw new ForbiddenException('[403] 하이웍스 구성원이 아닙니다.');
+    return this.session(user, true);
+  }
+
   /** 세션 주체의 현재 프로필. 권한 회수 뒤에도 갱신된 값이 날아간다. */
   async me(userId: string) {
     const user = await withContext(this.pool, this.ctx(userId), (db) => getUserById(db, userId));
@@ -137,8 +148,8 @@ export class AuthService {
     return { team: member?.team, subTeam: member?.subTeam };
   }
 
-  private async session(user: UserRow) {
-    const accessToken = await signSession({ id: user.id, role: user.role });
+  private async session(user: UserRow, remember = false) {
+    const accessToken = await signSession({ id: user.id, role: user.role }, { remember });
     return authSessionDto.parse({ accessToken, user: userDto.parse({ ...user, ...(await this.teamOf(user.email)) }) });
   }
 }
