@@ -17,4 +17,5 @@ export interface RegisterBody {
      * @maxLength 128
      */
   password: string;
+  remember?: boolean;
 }

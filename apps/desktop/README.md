@@ -13,6 +13,7 @@ API 서버의 `WEB_ORIGIN`에는 `tauri://localhost,http://tauri.localhost`를 �
 
 ## 네이티브 통합
 
+- 로그인 화면의 **자동 로그인**이 기본으로 켜져 있다. 토큰은 WebView의 `localStorage`에 남아 앱을 다시 열어도 로그인이 유지되고, 30일 안에 앱을 열면 만료가 자동으로 연장된다.
 - 알림은 앱의 알림 화면에서 사용자가 **데스크톱 알림 켜기**를 눌렀을 때만 운영체제 권한을 요청한다. 동의 뒤에만 30초마다 새 미확인 알림을 확인해 표시한다.
 - 자료 파일 영역은 브라우저/WebView가 전달한 `File` 하나를 기존 업로드 API로 전송한다. 파일 시스템 플러그인이나 임의 경로 접근 권한은 사용하지 않는다.
 - Tauri capability는 기본 창 권한과 `notification:default`만 허용한다. 자동 업데이트는 Rust에서만 수행하므로 WebView에 updater 권한을 주지 않는다.

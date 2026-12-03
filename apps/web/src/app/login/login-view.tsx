@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { Button, Input, toast } from '@miceplans/ui';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Button, Checkbox, Input, toast } from '@miceplans/ui';
+import { isDesktopShell } from '../../lib/desktop';
 import { ApiError, setToken } from '../../lib/api';
 import { useLogin, useRegister } from '../../lib/api/generated/endpoints';
 
@@ -16,6 +17,9 @@ export function LoginView() {
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
+  // 데스크톱 앱은 개인 PC에서 쓰므로 자동 로그인을 기본으로 켠다. 정적 HTML과 어긋나지 않게 마운트 뒤에 정한다.
+  useEffect(() => setRemember(isDesktopShell()), []);
   const [busy, setBusy] = useState(false);
   const login = useLogin();
   const register = useRegister();
@@ -25,8 +29,8 @@ export function LoginView() {
     e.preventDefault();
     setBusy(true);
     try {
-      const session = await (mode === 'login' ? login : register).mutateAsync({ data: { email: email.trim(), password } });
-      setToken(session.accessToken);
+      const session = await (mode === 'login' ? login : register).mutateAsync({ data: { email: email.trim(), password, remember } });
+      setToken(session.accessToken, remember);
       window.location.assign('/');
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : '[500] 요청에 실패했습니다.');
@@ -56,6 +60,11 @@ export function LoginView() {
             onChange={(e) => setPassword(e.target.value)}
           />
           {mode === 'register' ? <span className="text-xs font-normal text-fg-tertiary">8자 이상</span> : null}
+        </label>
+
+        <label className="flex cursor-pointer items-center gap-[8px] text-sm text-fg-secondary">
+          <Checkbox name="remember" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          자동 로그인
         </label>
 
         <Button type="submit" disabled={busy} className="h-[40px] w-full">

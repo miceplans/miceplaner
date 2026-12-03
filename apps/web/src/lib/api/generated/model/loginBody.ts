@@ -17,4 +17,5 @@ export interface LoginBody {
      * @maxLength 128
      */
   password: string;
+  remember?: boolean;
 }

@@ -200,6 +200,28 @@
         ]
       }
     },
+    "/auth/refresh": {
+      "post": {
+        "operationId": "refreshSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSessionDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "자동 로그인 세션을 30일 연장한 새 토큰을 받는다",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/auth/me": {
       "get": {
         "operationId": "getMe",
@@ -3387,6 +3409,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "remember": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -3408,6 +3433,9 @@
             "type": "string",
             "minLength": 8,
             "maxLength": 128
+          },
+          "remember": {
+            "type": "boolean"
           }
         },
         "required": [

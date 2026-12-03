@@ -7,12 +7,53 @@ export const collabUrl = process.env.NEXT_PUBLIC_COLLAB_URL ?? '';
 
 const TOKEN_KEY = 'miceplans.token';
 
-/** 세션 토큰은 탭을 닫으면 사라지도록 sessionStorage에 둔다. */
-export const getToken = (): string | null => (typeof window === 'undefined' ? null : window.sessionStorage.getItem(TOKEN_KEY));
-export const setToken = (token: string): void => window.sessionStorage.setItem(TOKEN_KEY, token);
+/**
+ * 세션 토큰은 기본적으로 탭을 닫으면 사라지도록 sessionStorage에 둔다.
+ * 자동 로그인을 고르면 브라우저를 다시 열어도 남도록 localStorage에 둔다. 두 곳에 동시에 두지 않는다.
+ */
+export const getToken = (): string | null =>
+  typeof window === 'undefined' ? null : (window.sessionStorage.getItem(TOKEN_KEY) ?? window.localStorage.getItem(TOKEN_KEY));
+export const setToken = (token: string, remember = false): void => {
+  clearToken();
+  (remember ? window.localStorage : window.sessionStorage).setItem(TOKEN_KEY, token);
+};
 export const clearToken = (): void => {
   window.sessionStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(TOKEN_KEY);
 };
+
+const RENEW_AFTER_SECONDS = 24 * 3600;
+
+/** 토큰 본문의 발급 시각(초). 읽지 못하면 0을 돌려 갱신 대상으로 본다. */
+const issuedAt = (token: string): number => {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))) as { iat?: unknown };
+    return typeof payload.iat === 'number' ? payload.iat : 0;
+  } catch {
+    return 0;
+  }
+};
+
+/**
+ * 자동 로그인 토큰(localStorage)이면 하루에 한 번 새 30일 토큰으로 바꿔, 계속 쓰는 동안 로그아웃되지 않게 한다.
+ * 서버가 401·403(퇴사·하이웍스 구성원 아님)을 주면 토큰을 지우고, 네트워크·서버 오류는 다음 기회에 다시 시도한다.
+ */
+export async function renewRememberedSession(): Promise<void> {
+  if (typeof window === 'undefined' || !apiBase) return;
+  const token = window.localStorage.getItem(TOKEN_KEY);
+  if (!token || Date.now() / 1000 - issuedAt(token) < RENEW_AFTER_SECONDS) return;
+  const res = await fetch(`${apiBase}/auth/refresh`, { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => null);
+  if (!res) return;
+  if (res.status === 401 || res.status === 403) {
+    clearToken();
+    window.location.replace(window.location.pathname.startsWith('/client') ? '/client/login' : '/login');
+    return;
+  }
+  if (!res.ok) return;
+  const session = (await res.json().catch(() => null)) as AuthSessionDto | null;
+  // 갱신 중에 로그아웃했거나 다른 계정으로 바뀌었으면 덮어쓰지 않는다.
+  if (session?.accessToken && window.localStorage.getItem(TOKEN_KEY) === token) setToken(session.accessToken, true);
+}
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -87,7 +128,7 @@ export async function getDocPage(docId: string): Promise<DocPageDto> {
 }
 
 /** 이메일·비밀번호로 로그인하거나 가입한다. 성공하면 세션 토큰을 저장한다. 실패 사유는 서버 메시지를 그대로 쓴다. */
-export async function signIn(mode: 'login' | 'register', body: { email: string; password: string }): Promise<AuthSessionDto> {
+export async function signIn(mode: 'login' | 'register', body: { email: string; password: string; remember?: boolean }): Promise<AuthSessionDto> {
   if (!apiBase) throw new ApiError(0, 'API 주소(NEXT_PUBLIC_API_URL)가 설정되지 않았다');
   const res = await fetch(`${apiBase}/auth/${mode}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) {
@@ -95,7 +136,7 @@ export async function signIn(mode: 'login' | 'register', body: { email: string; 
     throw new ApiError(res.status, typeof detail?.message === 'string' ? detail.message : `요청에 실패했다 (${res.status})`);
   }
   const session = (await res.json()) as AuthSessionDto;
-  setToken(session.accessToken);
+  setToken(session.accessToken, body.remember);
   return session;
 }
 
