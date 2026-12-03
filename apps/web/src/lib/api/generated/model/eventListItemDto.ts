@@ -48,4 +48,5 @@ export interface EventListItemDto {
   designName: string | null;
   /** @nullable */
   videoName: string | null;
+  isMember: boolean;
 }

@@ -6,6 +6,7 @@ import { MonthCalendar, usePersonalTodos, type CalendarEvent, type PersonalTodo 
 import { createPersistedStore, usePersisted } from '@miceplans/ui/persisted-store';
 import { getToken } from '../../lib/api';
 import { eventItemsList, getEventItemsListQueryKey, useEventsList, useGetMe } from '../../lib/api/generated/endpoints';
+import { dueAsBar, isCalendarScoped, itemRange } from './calendar-items';
 import { PersonalTodoDialog } from './personal-todo-dialog';
 import { useScheduleNoteStore } from './schedule-note-store';
 
@@ -40,11 +41,17 @@ const cursorStore = createPersistedStore<Cursor>({ key: LS_CURSOR, fallback: thi
  */
 export function ScheduleViewCalendar({
   mine = false,
+  dashboard = false,
   gridGap,
   padX,
 }: {
   /** 내 일정 탭: 개인 일정 모드로 보여준다 */
   mine?: boolean;
+  /**
+   * 홈 대시보드 캘린더: 공개 캘린더에 켠 행사와 내가 멤버인 행사만 기간 막대로 보이고, 그 행사들의 스케줄·할 일·하위 할 일을
+   * 옅은 행사 색 막대로 함께 보인다. 내 할 일(개인 Todo·내가 담당인 할 일)은 마감일만 있어도 하루짜리 빗금 막대로 그린다.
+   */
+  dashboard?: boolean;
   gridGap?: number;
   padX?: number;
 }) {
@@ -59,23 +66,28 @@ export function ScheduleViewCalendar({
   const calendarKey = cursorReady ? 'saved' : 'initial';
 
   const personalTodos = usePersonalTodos();
-  const myTasks = useMyTaskTodos(me.data?.id ?? null);
+  const { myTasks, eventItems } = useEventItemsCalendar(me.data?.id ?? null);
   const [managing, setManaging] = useState(false);
-  const todos = todosOn ? [...personalTodos.todos, ...myTasks] : EMPTY_TODOS;
-  // 전체 행사의 기간을 달력에 막대로 보여 준다. 할 일과 같은 행사 목록 캐시를 쓴다.
+  const todos = useMemo(() => {
+    const list = todosOn ? [...personalTodos.todos, ...myTasks] : EMPTY_TODOS;
+    return dashboard ? list.map(dueAsBar) : list;
+  }, [todosOn, personalTodos.todos, myTasks, dashboard]);
+  // 행사 기간을 달력에 막대로 보여 준다. 할 일과 같은 행사 목록 캐시를 쓴다.
+  // 대시보드는 공개 행사와 내가 멤버인 행사만 보이고, 그 행사의 스케줄·할 일을 함께 그린다.
   const eventsQuery = useEventsList(undefined, { query: { enabled: getToken() !== null } });
-  const calendarEvents = useMemo<CalendarEvent[]>(
-    () =>
-      (eventsQuery.data ?? []).map((ev) => ({
+  const calendarEvents = useMemo<CalendarEvent[]>(() => {
+    const periods = (eventsQuery.data ?? [])
+      .filter((ev) => !dashboard || isCalendarScoped(ev))
+      .map((ev) => ({
         id: ev.id,
         title: ev.name,
         start: ev.startDate,
         end: ev.endDate,
         color: ev.color,
         href: `/events/detail?id=${ev.id}`,
-      })),
-    [eventsQuery.data],
-  );
+      }));
+    return dashboard ? [...periods, ...eventItems] : periods;
+  }, [eventsQuery.data, eventItems, dashboard]);
 
   const manageButton = (
     <button
@@ -133,11 +145,13 @@ export function ScheduleViewCalendar({
 const EMPTY_TODOS: PersonalTodo[] = [];
 
 /**
- * 내가 담당인 서버 Task·Subtask 중 완료·취소되지 않고 날짜가 있는 항목을 캘린더용 할 일로 바꾼다.
- * 시작일~마감일이 모두 있으면 기간(빗금 바), 하나만 있으면 그 날짜의 마감 항목으로 표시한다.
- * 할 일 보드와 같은 쿼리 키를 써서 캐시를 공유한다.
+ * 모든 행사의 서버 항목(event_items)을 받아 캘린더용 두 목록으로 나눈다. 할 일 보드와 같은 쿼리 키를 써서 캐시를 공유한다.
+ * - myTasks: 내가 담당인 Task·Subtask 중 완료·취소되지 않고 날짜가 있는 항목. 시작일~마감일이 모두 있으면 기간(빗금 바),
+ *   하나만 있으면 그 날짜의 마감 항목이다.
+ * - eventItems: 공개 행사·내가 멤버인 행사의 스케줄·할 일·하위 할 일(취소 제외, 할 일은 완료도 제외) 중 날짜가 있는 항목.
+ *   myTasks에 들어간 항목은 중복으로 그리지 않는다.
  */
-function useMyTaskTodos(meId: string | null): PersonalTodo[] {
+function useEventItemsCalendar(meId: string | null): { myTasks: PersonalTodo[]; eventItems: CalendarEvent[] } {
   const events = useEventsList(undefined, { query: { enabled: meId !== null } });
   const eventList = useMemo(() => events.data ?? [], [events.data]);
   const itemQueries = useQueries({
@@ -149,20 +163,32 @@ function useMyTaskTodos(meId: string | null): PersonalTodo[] {
     })),
   });
 
-  if (meId === null) return EMPTY_TODOS;
-  const list: PersonalTodo[] = [];
+  if (meId === null) return EMPTY_ITEMS;
+  const myTasks: PersonalTodo[] = [];
+  const eventItems: CalendarEvent[] = [];
   eventList.forEach((ev, i) => {
+    const scoped = isCalendarScoped(ev);
     for (const it of itemQueries[i]?.data ?? []) {
-      if (it.kind === 'program' || it.assigneeId !== meId) continue;
-      if (it.status === '완료' || it.status === '취소') continue;
+      if (it.status === '취소') continue;
+      const isTask = it.kind !== 'program';
+      if (isTask && it.status === '완료') continue;
       const title = `[${ev.name}] ${it.title}`;
-      const id = `task:${it.id}`;
-      if (it.startsOn && it.dueOn && it.startsOn < it.dueOn) {
-        list.push({ id, title, start: it.startsOn, end: it.dueOn });
-      } else if (it.dueOn || it.startsOn) {
-        list.push({ id, title, due: (it.dueOn ?? it.startsOn)! });
+      if (isTask && it.assigneeId === meId) {
+        const id = `task:${it.id}`;
+        if (it.startsOn && it.dueOn && it.startsOn < it.dueOn) {
+          myTasks.push({ id, title, start: it.startsOn, end: it.dueOn });
+        } else if (it.dueOn || it.startsOn) {
+          myTasks.push({ id, title, due: (it.dueOn ?? it.startsOn)! });
+        }
+        continue;
       }
+      if (!scoped) continue;
+      const range = itemRange(it);
+      if (!range) continue;
+      eventItems.push({ id: `item:${it.id}`, title, ...range, color: ev.color, href: `/events/detail?id=${ev.id}`, soft: true });
     }
   });
-  return list;
+  return { myTasks, eventItems };
 }
+
+const EMPTY_ITEMS: { myTasks: PersonalTodo[]; eventItems: CalendarEvent[] } = { myTasks: [], eventItems: [] };

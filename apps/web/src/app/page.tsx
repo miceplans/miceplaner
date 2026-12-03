@@ -66,7 +66,7 @@ export default function HomePage() {
         ) : (
           <div className="flex w-full flex-col gap-[24px]">
             <EventTable key={tab} initial={shown} />
-            <ScheduleViewCalendar gridGap={19} padX={20} />
+            <ScheduleViewCalendar dashboard gridGap={19} padX={20} />
           </div>
         )}
       </div>

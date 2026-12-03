@@ -30,6 +30,8 @@ export const eventListItemDto = eventDto.extend({
   amName: z.string().nullable(),
   designName: z.string().nullable(),
   videoName: z.string().nullable(),
+  /** 요청한 사용자가 이 행사의 멤버(역할 무관)인지. 홈 캘린더가 표시 범위를 정할 때 쓴다. */
+  isMember: z.boolean(),
 });
 export type EventListItemDto = z.infer<typeof eventListItemDto>;
 

@@ -145,3 +145,14 @@ describe('디자인 담당 역할 (0023)', () => {
     expect(log.rows.map((r) => r.action)).toEqual(expect.arrayContaining(['member.add', 'member.role.change']));
   });
 });
+
+describe('행사 목록의 멤버 여부 (홈 캘린더 범위)', () => {
+  it('요청한 사용자가 행사 멤버일 때만 isMember가 true다', async () => {
+    const event = await newEvent(as.staff, '멤버 여부');
+    const read = (c: DbContext) => withContext(app, c, (db) => getEvent(db, event.id)).then((row) => eventListItemDto.parse(row));
+    expect((await read(as.staff)).isMember).toBe(true);
+    expect((await read(as.admin)).isMember).toBe(false);
+    await withContext(app, as.staff, (db) => addEventMember(db, U.staff, event.id, U.admin, 'member'));
+    expect((await read(as.admin)).isMember).toBe(true);
+  });
+});
