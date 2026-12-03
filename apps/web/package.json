@@ -25,6 +25,7 @@
     "next": "^15.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
     "read-excel-file": "^9.3.14",
     "yjs": "^13.6.33"
   },
