@@ -121,6 +121,8 @@ EOF`,
 set -euo pipefail
 service="$1"; image="$2"
 case "$service" in realtime|collab|worker) ;; *) echo "unknown service: $service" >&2; exit 2;; esac
+exec 9>/opt/miceplans/deploy.lock
+flock 9
 cd /opt/miceplans
 region="$(curl -s -H "X-aws-ec2-metadata-token: $(curl -s -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token)" http://169.254.169.254/latest/meta-data/placement/region)"
 umask 077
