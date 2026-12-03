@@ -2,7 +2,7 @@ import pg from 'pg';
 import { eventListItemDto, notificationDto } from '@miceplans/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  addEventMember, changeEventMemberRole, createEvent, eventRole, getEvent, listEventMembers, listNotifications, removeEventMember, transferPm, withContext, type DbContext,
+  addEventMember, changeEventMemberRole, createEvent, eventRole, getEvent, listEventMembers, listNotifications, removeEventMember, changeEventPm, withContext, type DbContext,
 } from '../src';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -59,7 +59,7 @@ describe('생성자의 PM 재진입 차단 (0012)', () => {
   it('PM을 넘기고 남겨진 생성자는 멤버가 아니므로 스스로 PM으로 돌아올 수 없다', async () => {
     const event = await newEvent(as.staff, '인수인계');
     await withContext(app, as.staff, (db) => addEventMember(db, U.staff, event.id, U.member, 'member'));
-    expect(await withContext(app, as.staff, (db) => transferPm(db, event.id, U.staff, U.member))).toBe(true);
+    expect(await withContext(app, as.staff, (db) => changeEventPm(db, event.id, U.member))).toEqual([U.staff]);
     // 새 PM이 생성자를 행사에서 내보낸다.
     await withContext(app, as.member, (db) => removeEventMember(db, U.member, event.id, U.staff));
     await expect(
@@ -77,34 +77,55 @@ describe('생성자의 PM 재진입 차단 (0012)', () => {
   });
 });
 
-describe('PM 넘기기 (F-02, F-06)', () => {
-  it('Super Admin이 만든 행사는 Super Admin이 다른 멤버에게 PM을 넘긴다', async () => {
+describe('PM 변경 (F-02, F-06, 2026-12-03)', () => {
+  it('Super Admin이 만든 행사는 Super Admin이 다른 멤버를 PM으로 바꾼다', async () => {
     const event = await newEvent(as.admin, '관리자 행사');
     expect(await withContext(app, as.admin, (db) => listEventMembers(db, event.id))).toEqual([{ eventId: event.id, userId: U.admin, role: 'pm' }]);
     await withContext(app, as.admin, (db) => addEventMember(db, U.admin, event.id, U.staff, 'member'));
-    expect(await withContext(app, as.admin, (db) => transferPm(db, event.id, U.admin, U.staff))).toBe(true);
+    expect(await withContext(app, as.admin, (db) => changeEventPm(db, event.id, U.staff))).toEqual([U.admin]);
     expect(await withContext(app, as.admin, (db) => listEventMembers(db, event.id))).toEqual([
       { eventId: event.id, userId: U.admin, role: 'member' },
       { eventId: event.id, userId: U.staff, role: 'pm' },
     ]);
   });
-  it('행사 멤버가 아닌 사람에게는 넘길 수 없다', async () => {
-    const event = await newEvent(as.staff, '대상 제한');
-    expect(await withContext(app, as.staff, (db) => transferPm(db, event.id, U.staff, U.member))).toBe(false);
+  it('행사 멤버가 아닌 직원도 PM을 바꿀 수 있고, 새 PM은 멤버가 아니면 추가된다', async () => {
+    const event = await newEvent(as.staff, '누구나 변경');
+    expect(await withContext(app, as.member, (db) => eventRole(db, event.id))).toBe('staff');
+    expect(await withContext(app, as.member, (db) => changeEventPm(db, event.id, U.member))).toEqual([U.staff]);
+    expect(await withContext(app, as.member, (db) => listEventMembers(db, event.id))).toEqual([
+      { eventId: event.id, userId: U.staff, role: 'member' },
+      { eventId: event.id, userId: U.member, role: 'pm' },
+    ]);
   });
-  it('PM 넘기기는 양쪽에 pm_transferred 알림을 남기고 멤버 추가 알림은 다시 보내지 않는다', async () => {
+  it('이미 유일한 PM으로 바꾸면 아무것도 바뀌지 않는다', async () => {
+    const event = await newEvent(as.staff, '변경 없음');
+    expect(await withContext(app, as.staff, (db) => changeEventPm(db, event.id, U.staff))).toEqual([]);
+    const log = await admin.query(`SELECT action FROM audit_log WHERE event_id = $1 AND action = 'member.pm.change'`, [event.id]);
+    expect(log.rowCount).toBe(0);
+  });
+  it('Client는 PM을 바꿀 수 없고, Client 계정은 PM이 될 수 없다', async () => {
+    const event = await newEvent(as.staff, 'Client 차단');
+    await expect(withContext(app, as.client, (db) => changeEventPm(db, event.id, U.member))).rejects.toThrow(/내부 직원만/);
+    await expect(withContext(app, as.staff, (db) => changeEventPm(db, event.id, U.client))).rejects.toThrow(/내부 직원만/);
+  });
+  it('앱 역할은 비멤버로서 event_members를 직접 바꿀 수 없다 (변경은 함수 경로만 허용)', async () => {
+    const event = await newEvent(as.staff, '직접 변경 차단');
+    await expect(
+      withContext(app, as.member, (db) => db.query(`INSERT INTO event_members VALUES ($1, $2, 'pm')`, [event.id, U.member])),
+    ).rejects.toThrow(/row-level security/);
+  });
+  it('PM 변경은 양쪽에 pm_transferred 알림과 감사 로그를 남기고 멤버 추가 알림은 다시 보내지 않는다', async () => {
     const event = await newEvent(as.staff, '알림 확인');
     await withContext(app, as.staff, (db) => addEventMember(db, U.staff, event.id, U.member, 'am'));
-    await withContext(app, as.staff, (db) => transferPm(db, event.id, U.staff, U.member));
+    await withContext(app, as.staff, (db) => changeEventPm(db, event.id, U.member));
     const received = await withContext(app, as.member, (db) => listNotifications(db));
     const given = await withContext(app, as.staff, (db) => listNotifications(db));
     for (const n of [...received, ...given]) expect(notificationDto.parse(n)).toBeDefined();
-    expect(received.find((n) => n.kind === 'pm_transferred')?.title).toContain('넘겨받았습니다');
-    expect(given.find((n) => n.kind === 'pm_transferred')?.title).toContain('넘겼습니다');
-    // 받는 사람은 이미 멤버이므로 '추가' 알림은 멤버 추가 시점의 1건만 있다.
+    expect(received.find((n) => n.kind === 'pm_transferred' && n.eventId === event.id)?.title).toContain('넘겨받았습니다');
+    expect(given.find((n) => n.kind === 'pm_transferred' && n.eventId === event.id)?.title).toContain('PM이 바뀌었습니다');
     expect(received.filter((n) => n.kind === 'member_changed' && n.eventId === event.id && n.title.includes('추가'))).toHaveLength(1);
-    const log = await admin.query(`SELECT action FROM audit_log WHERE event_id = $1 AND action = 'member.pm.transfer'`, [event.id]);
-    expect(log.rowCount).toBe(1);
+    const log = await admin.query(`SELECT actor_id AS "actorId", detail FROM audit_log WHERE event_id = $1 AND action = 'member.pm.change'`, [event.id]);
+    expect(log.rows).toEqual([{ actorId: U.staff, detail: { fromUserIds: [U.staff], toUserId: U.member } }]);
   });
 });
 

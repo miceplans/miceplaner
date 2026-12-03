@@ -1797,7 +1797,7 @@ export const getEventsTransferPmUrl = (id: string,) => {
 }
 
 /**
- * @summary PM 넘기기 (현재 PM은 일반 멤버가 됨, 감사 로그 대상)
+ * @summary PM 변경 (내부 직원 누구나, 기존 PM은 일반 멤버가 됨, 감사 로그 대상)
  */
 export const eventsTransferPm = async (id: string,
     transferPmBody: TransferPmBody, options?: Parameters<typeof http>[1]): Promise<EventMemberDto[]> => {
@@ -1863,7 +1863,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type EventsTransferPmMutationError = unknown
     export type EventsTransferPmMutationVariables = {id: string;data: TransferPmBody}
 
-    /** @summary PM 넘기기 (현재 PM은 일반 멤버가 됨, 감사 로그 대상) */
+    /** @summary PM 변경 (내부 직원 누구나, 기존 PM은 일반 멤버가 됨, 감사 로그 대상) */
 export const useEventsTransferPm = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventsTransferPm>>, TError,EventsTransferPmMutationVariables, TContext>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient): UseMutationResult<

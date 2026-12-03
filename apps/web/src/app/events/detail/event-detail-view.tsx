@@ -29,7 +29,7 @@ import {
 } from '../../../lib/api/generated/endpoints';
 import { useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_FILTER, FilterBar, applyFilter, type ItemFilter } from './event-filter';
-import { PmTransfer } from './pm-transfer';
+import { PmSelect } from './pm-select';
 import { LeadSelect } from './lead-select';
 import { StatusSelect } from './status-select';
 import { TaskBoard } from './task-board-view';
@@ -330,7 +330,9 @@ export function EventDetailView() {
             {real ? <StatusSelect eventId={real.id} status={event.status} canChange={canManageClients} /> : <StatusPill status={event.status} />}
           </Prop>
           <Prop icon="prop-client" label="고객사"><ClientSelect value={clientLabel} accounts={clientAccounts.data ?? []} onChange={changeClient} /></Prop>
-          <Prop icon="prop-person" label="PM">{event.pm}</Prop>
+          <Prop icon="prop-person" label="PM">
+            {real ? <PmSelect eventId={eventId} label={event.pm} members={members.data} users={users.data} canChange={meId !== null} /> : event.pm}
+          </Prop>
           <Prop icon="prop-person" label="AM">
             {real ? <LeadSelect eventId={eventId} role="am" label={event.am} members={members.data} users={users.data} canManage={canManageClients} /> : event.am}
           </Prop>
@@ -389,9 +391,6 @@ export function EventDetailView() {
         )}
         {tab === '인력' && isMember && (
           <div className="mt-[16px] flex w-full flex-col gap-[12px]">
-            <div className="flex justify-end">
-              <PmTransfer eventId={eventId} meId={meId} isPm={roleResolved && myRole === 'pm'} onTransferred={() => { void queryClient.invalidateQueries({ queryKey: getEventsGetQueryKey(eventId) }); }} />
-            </div>
             <EventMembers event={event} eventId={eventId} />
           </div>
         )}

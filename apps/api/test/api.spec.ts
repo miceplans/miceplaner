@@ -275,7 +275,7 @@ describe('행사 멤버 관리 (F-02, F-06)', () => {
     const log = await admin.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'member.role.change'`);
     expect(log.rows[0].n).toBe(1);
   });
-  it('PM은 기존 행사 멤버에게 역할을 넘기고 본인은 일반 멤버가 된다', async () => {
+  it('PM을 바꾸면 기존 PM은 일반 멤버가 된다', async () => {
     const created = await api().post('/events').set(as('staff')).send({ clientId: CO, name: '인수인계 행사', startDate: '2026-10-01', endDate: '2026-10-02' }).expect(201);
     await api().post(`/events/${created.body.id}/members`).set(as('staff')).send({ userId: U.target, role: 'am' }).expect(201);
     await api().post(`/events/${created.body.id}/transfer-pm`).set(as('staff')).send({ userId: U.target }).expect(201);
@@ -283,19 +283,27 @@ describe('행사 멤버 관리 (F-02, F-06)', () => {
       { eventId: created.body.id, userId: U.staff, role: 'member' },
       { eventId: created.body.id, userId: U.target, role: 'pm' },
     ]);
-    await api().post(`/events/${created.body.id}/transfer-pm`).set(as('staff')).send({ userId: U.target }).expect(403);
-    expect((await admin.query(`SELECT action FROM audit_log WHERE event_id = $1`, [created.body.id])).rows).toContainEqual({ action: 'member.pm.transfer' });
+    expect((await admin.query(`SELECT action FROM audit_log WHERE event_id = $1`, [created.body.id])).rows).toContainEqual({ action: 'member.pm.change' });
   });
-  it('PM 넘기기는 양쪽에 pm_transferred 알림이 간다 (추가 알림이 아니다)', async () => {
+  it('행사 멤버가 아닌 직원도 PM을 바꿀 수 있고, Client는 막는다', async () => {
+    const created = await api().post('/events').set(as('staff')).send({ clientId: CO, name: '누구나 PM', startDate: '2026-10-03', endDate: '2026-10-04' }).expect(201);
+    await api().post(`/events/${created.body.id}/transfer-pm`).set(as('client')).send({ userId: U.target }).expect(403);
+    await api().post(`/events/${created.body.id}/transfer-pm`).set(as('target')).send({ userId: U.target }).expect(201);
+    expect((await api().get(`/events/${created.body.id}/members`).set(as('target')).expect(200)).body).toEqual([
+      { eventId: created.body.id, userId: U.staff, role: 'member' },
+      { eventId: created.body.id, userId: U.target, role: 'pm' },
+    ]);
+  });
+  it('PM 변경은 양쪽에 pm_transferred 알림이 간다 (추가 알림이 아니다)', async () => {
     const created = await api().post('/events').set(as('staff')).send({ clientId: CO, name: '알림 행사', startDate: '2026-10-05', endDate: '2026-10-06' }).expect(201);
     await api().post(`/events/${created.body.id}/members`).set(as('staff')).send({ userId: U.target }).expect(201);
     await api().post(`/events/${created.body.id}/transfer-pm`).set(as('staff')).send({ userId: U.target }).expect(201);
     const received = (await api().get('/notifications').set(as('target')).expect(200)).body as { kind: string; title: string }[];
     const given = (await api().get('/notifications').set(as('staff')).expect(200)).body as { kind: string; title: string }[];
     expect(received.find((n) => n.kind === 'pm_transferred')?.title).toContain('넘겨받았습니다');
-    expect(given.find((n) => n.kind === 'pm_transferred')?.title).toContain('넘겼습니다');
+    expect(given.find((n) => n.kind === 'pm_transferred')?.title).toContain('PM이 바뀌었습니다');
   });
-  it('Super Admin이 만든 행사는 Super Admin이 PM을 넘길 수 있다', async () => {
+  it('Super Admin이 만든 행사는 Super Admin이 PM을 바꿀 수 있다', async () => {
     const created = await api().post('/events').set(as('admin')).send({ clientId: CO, name: '관리자 행사', startDate: '2026-10-07', endDate: '2026-10-08' }).expect(201);
     expect(created.body).toMatchObject({ pmName: 'Admin', clientName: '고객사' });
     await api().post(`/events/${created.body.id}/members`).set(as('admin')).send({ userId: U.target }).expect(201);

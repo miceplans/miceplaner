@@ -148,28 +148,13 @@ export async function changeEventMemberRole(client: PoolClient, actorId: string,
 }
 
 /**
- * PM 권한을 다른 기존 행사 멤버에게 넘긴다. 새 PM을 먼저 지정해 최소 한 명 PM
- * 제약을 만족시킨 뒤, 요청자를 일반 멤버로 바꾼다. 호출자는 withContext 트랜잭션 안의 PM이다.
+ * 행사 PM을 바꾼다. 내부 직원 누구나 할 수 있고(2026-12-03 결정), 새 PM은 멤버가 아니면 추가되며
+ * 기존 PM은 일반 멤버가 된다. 권한·감사 로그·알림은 DB 함수 change_event_pm이 한 번에 처리한다.
+ * 반환값은 일반 멤버로 바뀐 기존 PM들의 ID다.
  */
-export async function transferPm(client: PoolClient, eventId: string, fromUserId: string, toUserId: string): Promise<boolean> {
-  if (fromUserId === toUserId) return false;
-  const promoted = await client.query<EventMemberRow>(
-    `UPDATE event_members SET role = 'pm'
-     WHERE event_id = $1 AND user_id = $2
-     RETURNING event_id AS "eventId", user_id AS "userId", role`,
-    [eventId, toUserId],
-  );
-  if (!promoted.rows[0]) return false;
-  const demoted = await client.query<EventMemberRow>(
-    `UPDATE event_members SET role = 'member'
-     WHERE event_id = $1 AND user_id = $2 AND role = 'pm'
-     RETURNING event_id AS "eventId", user_id AS "userId", role`,
-    [eventId, fromUserId],
-  );
-  if (!demoted.rows[0]) return false;
-  await client.query(`INSERT INTO audit_log (event_id, actor_id, action, detail) VALUES ($1, $2, 'member.pm.transfer', $3)`, [eventId, fromUserId, JSON.stringify({ fromUserId, toUserId })]);
-  await notifyPmTransferred(client, eventId, fromUserId, toUserId);
-  return true;
+export async function changeEventPm(client: PoolClient, eventId: string, toUserId: string): Promise<string[]> {
+  const { rows } = await client.query<{ userId: string }>(`SELECT change_event_pm($1, $2) AS "userId"`, [eventId, toUserId]);
+  return rows.map((r) => r.userId);
 }
 
 /** 지정된 Client 목록. 조회는 행사 관리자만 한다 (RLS). */
@@ -193,16 +178,6 @@ async function notifyMemberChanged(client: PoolClient, eventId: string, userId: 
   const { rows } = await client.query<{ name: string }>(`SELECT name FROM events WHERE id = $1`, [eventId]);
   const title = rows[0]?.name ?? '행사';
   await client.query(`INSERT INTO notifications (recipient_id, event_id, kind, title) VALUES ($1, $2, 'member_changed', $3)`, [userId, eventId, `${title} (${change === 'add' ? '추가' : '삭제'})`]);
-}
-
-/** PM 넘기기는 멤버 추가가 아니므로 넘긴 사람과 넘겨받은 사람 양쪽에 알림을 남긴다 (명세 F-06). */
-async function notifyPmTransferred(client: PoolClient, eventId: string, fromUserId: string, toUserId: string) {
-  const { rows } = await client.query<{ name: string }>(`SELECT name FROM events WHERE id = $1`, [eventId]);
-  const title = rows[0]?.name ?? '행사';
-  await client.query(
-    `INSERT INTO notifications (recipient_id, event_id, kind, title) VALUES ($1, $2, 'pm_transferred', $3), ($4, $2, 'pm_transferred', $5)`,
-    [toUserId, eventId, `${title}에서 PM을 넘겨받았습니다`, fromUserId, `${title}에서 PM을 넘겼습니다`],
-  );
 }
 
 // ── 사용자·고객사 조회 ──────────────────────────────────────────────────────

@@ -21,7 +21,7 @@ const LEAD_LABEL: Record<LeadRole, string> = { am: 'AM', design: '디자인 담�
 /**
  * 담당자 여러 명 선택창. 고르면 행사 멤버로 추가하거나(멤버가 아니면) 역할을 바꾸고,
  * 해제하면 일반 멤버로 돌린다. 멤버 추가·역할 변경은 서버가 PM·AM 권한을 검사하고 감사 로그를 남긴다.
- * PM은 PM 넘기기로만 바꾸므로 후보에서 고를 수 없다.
+ * PM은 'PM' 속성(PmSelect)에서 바꾸므로 후보에서 고를 수 없다.
  */
 export function LeadSelect({
   eventId,
@@ -68,7 +68,7 @@ export function LeadSelect({
   if (!canManage) return <>{text}</>;
 
   return (
-    <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+    <div className="relative -ml-[8px]" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       <button
         type="button"
         aria-haspopup="listbox"
