@@ -67,6 +67,7 @@ type EventInfo = {
   pm: string;
   am: string;
   design: string;
+  video: string;
   place: string;
   status: StatusKey;
   dday: string;
@@ -76,7 +77,7 @@ type EventInfo = {
 const EVENTS: Record<string, EventInfo> = {};
 
 /** 목업 데이터가 비어 있을 때(정적 프리렌더 포함) 보여 줄 빈 값이다. */
-const FALLBACK_EVENT: EventInfo = { name: '행사', period: '', client: '', pm: '', am: '', design: '', place: '', status: '진행중', dday: '', color: '#9aa0a6' };
+const FALLBACK_EVENT: EventInfo = { name: '행사', period: '', client: '', pm: '', am: '', design: '', video: '', place: '', status: '진행중', dday: '', color: '#9aa0a6' };
 
 const TABS_BY_TEAM = {
   planning: ['스케줄', '할 일', '문서', '통계', '제작물', '행사 정보', '인력'],
@@ -109,6 +110,7 @@ function toEventInfo(real: EventListItemDto): EventInfo {
     pm: real.pmName ?? '',
     am: real.amName ?? '',
     design: real.designName ?? '',
+    video: real.videoName ?? '',
     place: real.place,
     status: real.status,
     // 시작일만 보면 진행 중인 행사도 '종료'로 보여서 종료일까지 함께 본다.
@@ -338,6 +340,9 @@ export function EventDetailView() {
           </Prop>
           <Prop icon="prop-person" label="디자인">
             {real ? <LeadSelect eventId={eventId} role="design" label={event.design} members={members.data} users={users.data} canManage={canManageClients} /> : event.design}
+          </Prop>
+          <Prop icon="prop-person" label="영상">
+            {real ? <LeadSelect eventId={eventId} role="video" label={event.video} members={members.data} users={users.data} canManage={canManageClients} /> : event.video}
           </Prop>
           {invited.length > 0 && (
             <Prop icon="prop-person" label="초대됨">

@@ -13,10 +13,12 @@ import {
 } from '../../../lib/api/generated/endpoints';
 import type { EventMemberDto, UserDto } from '../../../lib/api/generated/model';
 
-/** 행사 상세의 'AM'·'디자인' 속성에서 지정할 수 있는 담당 역할. */
-export type LeadRole = 'am' | 'design';
+/** 행사 상세의 'AM'·'디자인'·'영상' 속성에서 지정할 수 있는 담당 역할. */
+export type LeadRole = 'am' | 'design' | 'video';
 
-const LEAD_LABEL: Record<LeadRole, string> = { am: 'AM', design: '디자인 담당' };
+const OTHER_LABEL: Record<LeadRole, string> = { am: 'AM', design: '디자인', video: '영상' };
+
+const LEAD_LABEL: Record<LeadRole, string> = { am: 'AM', design: '디자인 담당', video: '영상 담당' };
 
 /**
  * 담당자 여러 명 선택창. 고르면 행사 멤버로 추가하거나(멤버가 아니면) 역할을 바꾸고,
@@ -33,7 +35,7 @@ export function LeadSelect({
 }: {
   eventId: string;
   role: LeadRole;
-  /** 현재 표시 이름(목록 응답의 amName·designName). 멤버 목록을 못 받았을 때 쓴다. */
+  /** 현재 표시 이름(목록 응답의 amName·designName·videoName). 멤버 목록을 못 받았을 때 쓴다. */
   label: string;
   members: EventMemberDto[] | undefined;
   users: UserDto[] | undefined;
@@ -98,7 +100,7 @@ export function LeadSelect({
                   <span className="flex-1">{u.name}</span>
                   {isPm && <span className="text-xs text-fg-tertiary">PM</span>}
                   {current && current !== role && current !== 'pm' && current !== 'member' && (
-                    <span className="text-xs text-fg-tertiary">{current === 'am' ? 'AM' : '디자인'}</span>
+                    <span className="text-xs text-fg-tertiary">{OTHER_LABEL[current]}</span>
                   )}
                 </button>
               </li>

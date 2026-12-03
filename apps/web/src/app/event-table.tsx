@@ -10,7 +10,7 @@ import { eventColor } from '../lib/event-color';
 
 const A = '/assets/schedule';
 
-const DEFAULT_COLS: ColKey[] = ['period', 'client', 'pm', 'am', 'design', 'status', 'place'];
+const DEFAULT_COLS: ColKey[] = ['period', 'client', 'pm', 'am', 'design', 'video', 'status', 'place'];
 
 const COLS_KEY = 'miceplans.event-table.cols';
 const ORDER_KEY = 'miceplans.event-table.order';
@@ -34,9 +34,9 @@ function applyOrder<T extends { id: string }>(list: T[], ids: string[]): T[] {
   return [...ordered, ...list.filter((item) => !ids.includes(item.id))];
 }
 
-export type EventRow = { id: string; name: string; dot?: string; color?: string | null; startDate: string; endDate: string; priority?: boolean; client: string; pm: string; am: string; design: string; status: StatusKey; place: string; budget?: string };
+export type EventRow = { id: string; name: string; dot?: string; color?: string | null; startDate: string; endDate: string; priority?: boolean; client: string; pm: string; am: string; design: string; video: string; status: StatusKey; place: string; budget?: string };
 
-type ColKey = 'period' | 'client' | 'pm' | 'am' | 'design' | 'status' | 'place';
+type ColKey = 'period' | 'client' | 'pm' | 'am' | 'design' | 'video' | 'status' | 'place';
 
 const COL_DEFS: Record<ColKey, { label: string; icon: string; w: string }> = {
   period: { label: '기간', icon: '7db78', w: 'w-[140px]' },
@@ -44,6 +44,7 @@ const COL_DEFS: Record<ColKey, { label: string; icon: string; w: string }> = {
   pm: { label: 'PM', icon: '15302', w: 'w-[65px]' },
   am: { label: 'AM', icon: '15302', w: 'w-[65px]' },
   design: { label: '디자인', icon: '15302', w: 'w-[85px]' },
+  video: { label: '영상', icon: '15302', w: 'w-[85px]' },
   status: { label: '상태', icon: 'f8a2c', w: 'w-[110px]' },
   place: { label: '장소', icon: '7bb84', w: 'min-w-px flex-1' },
 };
@@ -84,7 +85,7 @@ function dDayBadge(startDate: string, endDate: string): { label: string; classNa
   return { label, className: 'bg-brand-tint text-brand' };
 }
 
-const EMPTY_FORM = { name: '', start: '', end: '', client: '', pm: '', am: '', design: '', status: '진행중' as StatusKey, place: '' };
+const EMPTY_FORM = { name: '', start: '', end: '', client: '', pm: '', am: '', design: '', video: '', status: '진행중' as StatusKey, place: '' };
 
 export function EventTable({ initial, adding: controlledAdding, onAddingChange }: { initial: EventRow[]; adding?: boolean; onAddingChange?: (open: boolean) => void }) {
   // 화면에서 추가해 아직 서버 목록에 없는 행.
@@ -146,6 +147,7 @@ export function EventTable({ initial, adding: controlledAdding, onAddingChange }
         pm: form.pm,
         am: form.am,
         design: form.design,
+        video: form.video,
         status: form.status,
         place: form.place,
       },
@@ -165,6 +167,7 @@ export function EventTable({ initial, adding: controlledAdding, onAddingChange }
           <Input placeholder="PM" value={form.pm} onChange={(e) => setForm({ ...form, pm: e.target.value })} />
           <Input placeholder="AM" value={form.am} onChange={(e) => setForm({ ...form, am: e.target.value })} />
           <Input placeholder="디자인" value={form.design} onChange={(e) => setForm({ ...form, design: e.target.value })} />
+          <Input placeholder="영상" value={form.video} onChange={(e) => setForm({ ...form, video: e.target.value })} />
           <Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as StatusKey })}>
             {STATUSES.map((s) => (
               <option key={s}>{s}</option>

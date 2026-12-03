@@ -28,7 +28,8 @@ function toRow(event: EventListItemDto): EventRow {
     client: event.clientName ?? '',
     pm: event.pmName ?? '',
     am: event.amName ?? '',
-    design: '',
+    design: event.designName ?? '',
+    video: event.videoName ?? '',
     status: event.status,
     place: event.place,
   };

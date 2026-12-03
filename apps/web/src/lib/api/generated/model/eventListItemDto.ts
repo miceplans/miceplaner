@@ -46,4 +46,6 @@ export interface EventListItemDto {
   amName: string | null;
   /** @nullable */
   designName: string | null;
+  /** @nullable */
+  videoName: string | null;
 }

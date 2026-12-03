@@ -3865,6 +3865,10 @@
           "designName": {
             "nullable": true,
             "type": "string"
+          },
+          "videoName": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -3885,7 +3889,8 @@
           "clientName",
           "pmName",
           "amName",
-          "designName"
+          "designName",
+          "videoName"
         ],
         "additionalProperties": false
       },
@@ -4035,6 +4040,7 @@
               "pm",
               "am",
               "design",
+              "video",
               "member"
             ]
           }
@@ -4061,6 +4067,7 @@
               "pm",
               "am",
               "design",
+              "video",
               "member"
             ]
           }
@@ -4080,6 +4087,7 @@
               "pm",
               "am",
               "design",
+              "video",
               "member"
             ]
           }
