@@ -7,6 +7,7 @@ import Link from 'next/link';
 import type { FileDto } from '@miceplans/contracts';
 import { FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES, MAX_FILE_MB } from '@miceplans/contracts/limits';
 import { ApiError, getToken } from '@/lib/api';
+import { docPreview } from '@/lib/doc-preview';
 import { clearLegacySheet, readLegacySheet } from './legacy-info-sheet';
 import { downloadFile, getListEventFilesQueryKey, useDeleteFile, useListEventFiles, useUploadEventFile } from '@/lib/api/generated/endpoints';
 
@@ -41,6 +42,7 @@ type Pending = { key: string; name: string; size: number; error?: string };
 
 /**
  * 행사 자료 파일(명세 F-10). 올린 파일은 서버가 Markdown으로 변환해 위키 검색과 AI 출처에 포함한다.
+ * 변환이 끝난 파일은 worker가 만든 한 문장 요약(없으면 변환 문서 첫 부분)을 파일명 아래에 보여 준다.
  * 세션 토큰이 없거나 행사 ID가 서버에 없으면 표시하지 않는다.
  */
 export function EventFiles({ eventId, canManage }: { eventId: string; canManage: boolean }) {
@@ -196,11 +198,17 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
               )}
             </li>
           ))}
-          {files?.map((f) => (
-            <li key={f.id} className="group flex h-[36px] items-center gap-[8px] px-[12px] hover:bg-surface-sunken">
-              <button type="button" onClick={() => download(f)} title="원본 받기" className="min-w-0 flex-1 truncate text-left text-sm text-fg hover:underline">
-                {f.name}
-              </button>
+          {files?.map((f) => {
+            // LLM 요약이 있으면 그것을, 없으면(요약 꺼짐·실패) 변환 문서 앞부분을 보여 준다.
+            const preview = f.summary ?? docPreview(f.preview);
+            return (
+            <li key={f.id} className="group flex min-h-[36px] items-center gap-[8px] px-[12px] py-[6px] hover:bg-surface-sunken">
+              <span className="flex min-w-0 flex-1 flex-col items-start">
+                <button type="button" onClick={() => download(f)} title="원본 받기" className="max-w-full truncate text-left text-sm text-fg hover:underline">
+                  {f.name}
+                </button>
+                {preview && <span className="line-clamp-1 text-2xs text-fg-tertiary" title={preview}>{preview}</span>}
+              </span>
               {f.status === 'pending' && <span className="shrink-0 text-2xs text-fg-tertiary">변환 중</span>}
               {f.status === 'failed' && <span className="shrink-0 text-2xs text-error" title={f.error ?? undefined}>변환 실패</span>}
               <span className="w-[52px] shrink-0 text-right text-2xs text-fg-tertiary">{size(f.sizeBytes)}</span>
@@ -213,7 +221,8 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
                 )}
               </span>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>

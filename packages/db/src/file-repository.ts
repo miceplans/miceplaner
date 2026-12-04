@@ -3,9 +3,10 @@ import { isoTs } from './sql';
 import type { ChunkHit, SearchFilter } from './knowledge-repository';
 
 export type FileStatus = 'pending' | 'ready' | 'failed';
-export type FileRow = { id: string; eventId: string; docId: string | null; itemId: string | null; name: string; mime: string; sizeBytes: number; storageKey: string; status: FileStatus; error: string | null; uploadedBy: string; createdAt: string };
+export type FileRow = { id: string; eventId: string; docId: string | null; itemId: string | null; name: string; mime: string; sizeBytes: number; storageKey: string; status: FileStatus; error: string | null; uploadedBy: string; createdAt: string; summary: string | null; preview: string | null };
 
-const FILE = `id, event_id AS "eventId", doc_id AS "docId", item_id AS "itemId", name, mime, size_bytes::int AS "sizeBytes", storage_key AS "storageKey", status, error, uploaded_by AS "uploadedBy", ${isoTs('created_at', 'createdAt')}`;
+const FILE = `id, event_id AS "eventId", doc_id AS "docId", item_id AS "itemId", name, mime, size_bytes::int AS "sizeBytes", storage_key AS "storageKey", status, error, uploaded_by AS "uploadedBy", ${isoTs('created_at', 'createdAt')}, summary,
+  (SELECT left(k.content, 300) FROM knowledge_chunks k WHERE k.doc_id = event_files.doc_id ORDER BY k.chunk_index LIMIT 1) AS preview`;
 
 /** 권한이 없으면 RLS가 거부한다(42501). */
 export async function insertFile(client: PoolClient, f: { eventId: string; itemId?: string | null; name: string; mime: string; sizeBytes: number; storageKey: string; uploadedBy: string }): Promise<FileRow> {
@@ -35,6 +36,11 @@ export async function moveFile(client: PoolClient, id: string, itemId: string | 
 
 export async function markFile(client: PoolClient, id: string, patch: { status: FileStatus; error?: string | null; docId?: string }): Promise<void> {
   await client.query(`UPDATE event_files SET status = $2, error = $3, doc_id = coalesce($4, doc_id) WHERE id = $1`, [id, patch.status, patch.error ?? null, patch.docId ?? null]);
+}
+
+/** worker가 만든 짧은 요약을 저장한다. 편집 권한이 없으면 RLS 때문에 바뀌지 않는다. */
+export async function setFileSummary(client: PoolClient, id: string, summary: string): Promise<void> {
+  await client.query(`UPDATE event_files SET summary = $2 WHERE id = $1`, [id, summary]);
 }
 
 /** 변환 문서와 색인까지 함께 내린다. S3 원본은 보존 정책이 정해질 때까지 남긴다. */
