@@ -5,6 +5,7 @@ import { useQueries } from '@tanstack/react-query';
 import { MonthCalendar, usePersonalTodos, type CalendarEvent, type PersonalTodo } from '@miceplans/ui';
 import { createPersistedStore, usePersisted } from '@miceplans/ui/persisted-store';
 import { getToken } from '../../lib/api';
+import { eventColor } from '../../lib/event-color';
 import { eventItemsList, getEventItemsListQueryKey, useEventsList, useGetMe } from '../../lib/api/generated/endpoints';
 import { dueAsBar, isCalendarScoped, itemRange } from './calendar-items';
 import { PersonalTodoDialog } from './personal-todo-dialog';
@@ -83,7 +84,8 @@ export function ScheduleViewCalendar({
         title: ev.name,
         start: ev.startDate,
         end: ev.endDate,
-        color: ev.color,
+        // 색이 없는 행사는 표의 점과 같은 ID 기반 대체색을 쓴다.
+        color: eventColor(ev.color, ev.id),
         href: `/events/detail?id=${ev.id}`,
       }));
     return dashboard ? [...periods, ...eventItems] : periods;
@@ -185,7 +187,7 @@ function useEventItemsCalendar(meId: string | null): { myTasks: PersonalTodo[]; 
       if (!scoped) continue;
       const range = itemRange(it);
       if (!range) continue;
-      eventItems.push({ id: `item:${it.id}`, title, ...range, color: ev.color, href: `/events/detail?id=${ev.id}`, soft: true });
+      eventItems.push({ id: `item:${it.id}`, title, ...range, color: eventColor(ev.color, ev.id), href: `/events/detail?id=${ev.id}`, soft: true });
     }
   });
   return { myTasks, eventItems };

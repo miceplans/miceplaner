@@ -45,6 +45,10 @@ describe('행사 생성 (F-02)', () => {
     const log = await admin.query(`SELECT action FROM audit_log WHERE event_id = $1`, [event.id]);
     expect(log.rows).toContainEqual({ action: 'event.create' });
   });
+  it('색을 보내지 않으면 행사 대표색 팔레트 5색 중 하나를 지정한다', async () => {
+    const event = await newEvent(as.staff, '색 자동 지정');
+    expect(['#9f4676', '#a43f3d', '#a65a39', '#a9793c', '#ac8c3e']).toContain(event.color);
+  });
   it('Client는 행사를 만들 수 없다', async () => {
     await expect(newEvent(as.client, 'x')).rejects.toThrow(/내부 직원만/);
   });

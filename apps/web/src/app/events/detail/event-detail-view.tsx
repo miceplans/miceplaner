@@ -11,6 +11,7 @@ import type { Team } from './event-products-model';
 import { PART_FILTERS, type PartFilter } from './event-parts';
 import { CURRENT_USER, getAssignableNames, isEventMember } from './event-members';
 import { getToken, ApiError } from '../../../lib/api';
+import { eventColor } from '../../../lib/event-color';
 import {
   getEventsClientsQueryKey,
   getEventsListQueryKey,
@@ -116,7 +117,7 @@ function toEventInfo(real: EventListItemDto): EventInfo {
     status: real.status,
     // 시작일만 보면 진행 중인 행사도 '종료'로 보여서 종료일까지 함께 본다.
     dday: dDayLabel(new Date(`${real.startDate}T00:00:00`), new Date(), new Date(`${real.endDate}T00:00:00`)),
-    color: real.color ?? '#f567a5',
+    color: eventColor(real.color, real.id),
   };
 }
 
