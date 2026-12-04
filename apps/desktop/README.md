@@ -14,9 +14,9 @@ API 서버의 `WEB_ORIGIN`에는 `tauri://localhost,http://tauri.localhost`를 �
 ## 네이티브 통합
 
 - 로그인 화면의 **자동 로그인**이 기본으로 켜져 있다. 토큰은 WebView의 `localStorage`에 남아 앱을 다시 열어도 로그인이 유지되고, 30일 안에 앱을 열면 만료가 자동으로 연장된다.
-- 데스크톱 알림은 기본으로 켜져 있고 실행 시 운영체제 권한을 요청한다. 끄고 켜기는 알림 화면의 설정 메뉴에서 한다. 새 알림은 실시간 서버의 푸시(`notification.new`)로 바로 받고, 실시간 연결이 끊겼을 때만 30초마다 확인한다. 앱이 실행 중일 때만 표시된다.
+- 데스크톱 알림은 기본으로 켜져 있고 실행 시 운영체제 권한을 요청한다. 끄고 켜기는 알림 화면의 설정 메뉴에서 한다. 새 알림은 실시간 서버의 푸시(`notification.new`)로 바로 받고, 실시간 연결이 끊겼을 때만 30초마다 확인한다. 앱이 실행 중일 때만 표시된다. 알림을 누르면 창을 앞으로 가져와 알림 화면으로 이동한다(Windows는 토스트가 화면에 떠 있는 동안만).
 - 자료 파일 영역은 브라우저/WebView가 전달한 `File` 하나를 기존 업로드 API로 전송한다. 파일 시스템 플러그인이나 임의 경로 접근 권한은 사용하지 않는다.
-- Tauri capability는 기본 창 권한과 `notification:default`만 허용한다. 자동 업데이트는 Rust에서만 수행하므로 WebView에 updater 권한을 주지 않는다.
+- Tauri capability는 기본 창 권한과 `notification:default`, 알림 클릭 때 창을 앞으로 가져오기 위한 `core:window:allow-set-focus`·`allow-unminimize`만 허용한다. 자동 업데이트는 Rust에서만 수행하므로 WebView에 updater 권한을 주지 않는다.
 
 ## 한 번에 두 OS 설치 파일 받기
 
