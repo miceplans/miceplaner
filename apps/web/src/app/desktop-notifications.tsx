@@ -11,14 +11,19 @@ import {
   notificationPermissionUndecided,
   sendDesktopNotification,
 } from '@/lib/desktop';
+import { useRealtimeConnected } from './realtime-provider';
 
 /** Client 가입 신청 알림 끝의 `[신청 ID]`는 승인용 식별자라 OS 알림에서는 뺀다. */
 function notificationText(title: string): string {
   return title.replace(/\s*\[[0-9a-f-]{36}\]$/i, '');
 }
 
+/** 실시간 서버와 끊겼을 때만 쓰는 예비 조회 주기. */
+const FALLBACK_POLL_MS = 30_000;
+
 /**
  * 새 알림을 OS 데스크톱 알림으로 띄운다(웹 브라우저·데스크톱 앱 공통, 기본 켜짐).
+ * 새 알림은 서버 푸시(RealtimeProvider)로 바로 다시 조회하고, 실시간 연결이 끊겼을 때만 30초마다 조회한다.
  * 앱을 연 순간의 기존 알림은 다시 표시하지 않는다. 창이 뒤에 있을 때도 알려야 하므로 백그라운드에서도 조회한다.
  */
 export function DesktopNotifications() {
@@ -52,9 +57,10 @@ export function DesktopNotifications() {
     };
   }, [enabled]);
 
+  const realtimeConnected = useRealtimeConnected();
   const active = enabled && Boolean(getToken());
   const notifications = useNotificationsList({ unread: true, limit: 20 }, {
-    query: { enabled: active, refetchInterval: 30_000, refetchIntervalInBackground: true },
+    query: { enabled: active, refetchInterval: realtimeConnected ? false : FALLBACK_POLL_MS, refetchIntervalInBackground: true },
   });
 
   useEffect(() => {

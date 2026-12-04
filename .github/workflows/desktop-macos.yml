@@ -44,6 +44,7 @@ jobs:
           # Repository Variables: DESKTOP_API_URL (required), DESKTOP_COLLAB_URL (optional).
           NEXT_PUBLIC_API_URL: ${{ vars.DESKTOP_API_URL }}
           NEXT_PUBLIC_COLLAB_URL: ${{ vars.DESKTOP_COLLAB_URL }}
+          NEXT_PUBLIC_REALTIME_URL: ${{ vars.DESKTOP_REALTIME_URL }}
           # Repository Secrets: 자동 업데이트 패키지 서명 키. 없으면 업데이트 파일 없이 설치 파일만 만든다.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

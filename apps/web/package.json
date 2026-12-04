@@ -27,6 +27,7 @@
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
     "read-excel-file": "^9.3.14",
+    "socket.io-client": "^4.8.4",
     "yjs": "^13.6.33"
   },
   "devDependencies": {

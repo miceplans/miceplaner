@@ -26,10 +26,20 @@ function optionalCollabOrigin() {
   return url.origin;
 }
 
+/** 실시간 서버는 https 주소로 받고, WebSocket만 쓰므로 CSP에는 같은 호스트의 wss 출처를 연다. */
+function optionalRealtimeOrigin() {
+  const value = process.env.NEXT_PUBLIC_REALTIME_URL;
+  if (!value) return null;
+  const url = new URL(value);
+  if (url.protocol !== 'https:') throw new Error('NEXT_PUBLIC_REALTIME_URL은 운영 배포에서 https URL이어야 한다.');
+  return `wss://${url.host}`;
+}
+
 const apiOrigin = requiredHttpsOrigin('NEXT_PUBLIC_API_URL');
 const collabOrigin = optionalCollabOrigin();
+const realtimeOrigin = optionalRealtimeOrigin();
 const config = JSON.parse(readFileSync(baseConfigPath, 'utf8'));
-const connectSources = ["'self'", apiOrigin, ...(collabOrigin ? [collabOrigin] : [])];
+const connectSources = ["'self'", apiOrigin, ...(collabOrigin ? [collabOrigin] : []), ...(realtimeOrigin ? [realtimeOrigin] : [])];
 config.app.security.csp = [
   "default-src 'self'",
   `connect-src ${connectSources.join(' ')}`,

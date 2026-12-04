@@ -373,6 +373,9 @@ importers:
       read-excel-file:
         specifier: ^9.3.14
         version: 9.3.14
+      socket.io-client:
+        specifier: ^4.8.4
+        version: 4.8.4
       yjs:
         specifier: ^13.6.33
         version: 13.6.33
