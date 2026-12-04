@@ -7,6 +7,10 @@ describe('isCalendarScoped', () => {
     expect(isCalendarScoped({ publicVisible: false, isMember: true })).toBe(true);
     expect(isCalendarScoped({ publicVisible: false, isMember: false })).toBe(false);
   });
+  it('내 행사 탭(memberOnly)에서는 내가 멤버인 행사만 넣는다', () => {
+    expect(isCalendarScoped({ publicVisible: true, isMember: false }, true)).toBe(false);
+    expect(isCalendarScoped({ publicVisible: true, isMember: true }, true)).toBe(true);
+  });
 });
 
 describe('itemRange', () => {
