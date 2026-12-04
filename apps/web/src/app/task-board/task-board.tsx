@@ -156,7 +156,7 @@ export function TaskBoard() {
   const visibleTasks = useMemo(
     () =>
       tab === 'mine'
-        ? tasks.filter((task) => task.createdById === meId)
+        ? tasks.filter((task) => meId !== null && (task.createdById === meId || task.assigneeId === meId))
         : tasks.filter((task) => event === ALL || task.event === event),
     [tasks, tab, meId, event],
   );
@@ -308,7 +308,7 @@ export function TaskBoard() {
       ) : (
         <div className="flex flex-1 flex-col gap-[8px] p-[24px] max-md:p-[12px]" role="tabpanel">
           <div className="flex items-center justify-between gap-[12px]">
-            <p className="text-base text-fg-secondary">{tab === 'mine' ? '내가 작성한 Tasks' : '모든 Tasks'}</p>
+            <p className="text-base text-fg-secondary">{tab === 'mine' ? '내가 작성했거나 담당인 Tasks' : '모든 Tasks'}</p>
             <label className="flex items-center gap-[6px] text-sm whitespace-nowrap text-fg-secondary">
               정렬
               <Select value={sortMode} onChange={(e) => setSortMode(e.target.value as SortMode)} className="shrink-0">
