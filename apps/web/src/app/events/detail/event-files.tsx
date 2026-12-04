@@ -7,6 +7,7 @@ import Link from 'next/link';
 import type { FileDto } from '@miceplans/contracts';
 import { FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES, MAX_FILE_MB } from '@miceplans/contracts/limits';
 import { ApiError, getToken } from '@/lib/api';
+import { clearLegacySheet, readLegacySheet } from './legacy-info-sheet';
 import { downloadFile, getListEventFilesQueryKey, useDeleteFile, useListEventFiles, useUploadEventFile } from '@/lib/api/generated/endpoints';
 
 /** 서버가 변환할 수 있는 형식(`@miceplans/knowledge/parse`의 SUPPORTED_EXTENSIONS와 같다). */
@@ -46,6 +47,9 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
   const [pending, setPending] = useState<Pending[]>([]);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  // 예전 `행사 정보` 표(이 브라우저에만 저장, AI가 못 읽음). 있으면 CSV 자료 파일로 옮기게 안내한다.
+  const [legacyCsv, setLegacyCsv] = useState<string | null>(null);
+  useEffect(() => setLegacyCsv(readLegacySheet(eventId)), [eventId]);
   const live = UUID.test(eventId) && Boolean(getToken());
   const queryClient = useQueryClient();
 
@@ -92,6 +96,26 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
       .then(refresh)
       .catch((e: unknown) => toast.error(fail(e)));
 
+  const legacyFile = () => new File([`\uFEFF${legacyCsv ?? ''}`], '행사 정보.csv', { type: 'text/csv' });
+  const moveLegacy = () =>
+    void upload
+      .mutateAsync({ eventId, data: { file: legacyFile() } })
+      .then(async () => {
+        clearLegacySheet(eventId);
+        setLegacyCsv(null);
+        await refresh();
+        toast.info('행사 정보 표를 자료 파일로 옮겼습니다.');
+      })
+      .catch((e: unknown) => toast.error(fail(e)));
+  const saveLegacy = () => {
+    const url = URL.createObjectURL(legacyFile());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '행사 정보.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const download = (file: FileDto) => void saveFile(file).catch((e: unknown) => toast.error(fail(e)));
 
   const empty = files?.length === 0 && pending.length === 0;
@@ -109,6 +133,7 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
       <header className="flex h-[40px] items-center gap-[8px] px-[12px]">
         <h2 className="text-sm font-semibold text-fg">자료 파일</h2>
         {files && files.length > 0 && <span className="text-2xs text-fg-tertiary">{files.length}</span>}
+        <span className="truncate text-2xs text-fg-tertiary">올린 파일은 검색과 AI 답변에 쓰입니다</span>
         <span className="flex-1" />
         {canManage && (
           <>
@@ -135,6 +160,20 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
           </>
         )}
       </header>
+
+      {legacyCsv && (
+        <div role="status" className="flex items-center gap-[8px] border-0 border-t border-solid border-border bg-surface-sunken px-[12px] py-[8px]">
+          <span className="min-w-0 flex-1 text-2xs text-fg-secondary">
+            이 브라우저에 예전 행사 정보 표가 남아 있습니다. 자료 파일로 옮기면 다른 사람과 AI도 볼 수 있습니다.
+          </span>
+          <button type="button" onClick={saveLegacy} className={action}>CSV 받기</button>
+          {canManage && (
+            <button type="button" onClick={moveLegacy} disabled={upload.isPending} className="rounded-sm px-[6px] py-[2px] text-2xs font-medium text-brand hover:bg-brand-tint disabled:opacity-60">
+              자료 파일로 옮기기
+            </button>
+          )}
+        </div>
+      )}
 
       {empty && (
         <p className="border-0 border-t border-solid border-border px-[12px] py-[10px] text-2xs text-fg-tertiary">

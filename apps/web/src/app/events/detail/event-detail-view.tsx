@@ -51,7 +51,6 @@ const DESIGN_TEAM = '디자인팀';
 const ScheduleList = dynamic(() => import('./event-schedule-list').then((module) => module.ScheduleList));
 const EventTasks = dynamic(() => import('./event-tasks').then((module) => module.EventTasks));
 const EventFiles = dynamic(() => import('./event-files').then((module) => module.EventFiles));
-const EventInfoSheet = dynamic(() => import('./event-info-sheet').then((module) => module.EventInfoSheet));
 const EventDocs = dynamic(() => import('./event-docs').then((module) => module.EventDocs));
 const EventStats = dynamic(() => import('./event-stats').then((module) => module.EventStats));
 const InviteDialog = dynamic(() => import('./invite-dialog').then((module) => module.InviteDialog));
@@ -81,13 +80,14 @@ const EVENTS: Record<string, EventInfo> = {};
 /** 목업 데이터가 비어 있을 때(정적 프리렌더 포함) 보여 줄 빈 값이다. */
 const FALLBACK_EVENT: EventInfo = { name: '행사', period: '', client: '', pm: '', am: '', design: '', video: '', place: '', status: '진행중', dday: '', color: '#9aa0a6' };
 
+// '행사 정보'는 자료 파일(AI가 읽는 업로드 문서)과 협업 문서를 함께 보여 준다. 예전 '문서'·'행사 정보' 탭을 합쳤다.
 const TABS_BY_TEAM = {
-  planning: ['스케줄', '할 일', '문서', '통계', '제작물', '행사 정보', '인력'],
-  design: ['스케줄', '할 일', '문서', '통계', '행사 정보', '인력'],
+  planning: ['스케줄', '할 일', '행사 정보', '통계', '제작물', '인력'],
+  design: ['스케줄', '할 일', '행사 정보', '통계', '인력'],
 } as const;
 type TabName = (typeof TABS_BY_TEAM)['planning'][number];
 const MEMBER_TABS: TabName[] = ['인력'];
-const DEFAULT_TAB: Record<Team, TabName> = { planning: '제작물', design: '스케줄' };
+const DEFAULT_TAB: Record<Team, TabName> = { planning: '스케줄', design: '스케줄' };
 const PART_OPTIONS = PART_FILTERS.map((p) => ({ value: p, label: p }));
 
 const CARD = 'rounded-xl bg-surface shadow-card';
@@ -220,7 +220,7 @@ export function EventDetailView() {
   useEffect(() => {
     const next: Team = myTeam === DESIGN_TEAM ? 'design' : 'planning';
     // GET /auth/me는 첫 렌더 뒤에 도착한다. 같은 팀 값이 다시 들어올 때까지 매번
-    // 기본 탭(기획팀: 제작물)으로 돌리면 사용자가 고른 탭이 사라진다.
+    // 기본 탭으로 돌리면 사용자가 고른 탭이 사라진다.
     setTeam((current) => {
       if (current === next) return current;
       setTab(DEFAULT_TAB[next]);
@@ -389,8 +389,8 @@ export function EventDetailView() {
         {tab === '스케줄' && <ScheduleList items={schedule} onChange={(fn) => setSchedule(fn)} part={part} filter={filter} />}
         {tab === '할 일' && <EventTasks schedules={schedule} onChange={(fn) => setSchedule(fn)} part={part} filter={filter} />}
         </ItemAccessContext.Provider>
-        {tab === '문서' && <EventFiles eventId={eventId} canManage={canManageClients} />}
-        {tab === '문서' && <EventDocs eventId={eventId} part={part} canManage={event.pm === CURRENT_USER.name || event.am === CURRENT_USER.name} />}
+        {tab === '행사 정보' && <EventFiles eventId={eventId} canManage={canManageClients} />}
+        {tab === '행사 정보' && <EventDocs eventId={eventId} part={part} canManage={event.pm === CURRENT_USER.name || event.am === CURRENT_USER.name} />}
         {tab === '통계' && <EventStats schedule={schedule} tasks={schedule.flatMap((s) => s.children ?? [])} />}
         {tab === '제작물' && (
           <div className="mt-[24px] flex w-full flex-col gap-[24px]">
@@ -398,9 +398,6 @@ export function EventDetailView() {
             <DesignRequestTable team="planning" canEdit={canEditItems} part={part} eventId={eventId} eventName={event.name} rows={products} onRowsChange={setProducts} />
             <VideoSection eventId={eventId} />
           </div>
-        )}
-        {tab === '행사 정보' && (
-          <EventInfoSheet eventId={eventId} canEdit={roleResolved ? myRole === 'pm' || myRole === 'am' : event.pm === CURRENT_USER.name || event.am === CURRENT_USER.name} />
         )}
         {tab === '인력' && isMember && (
           <div className="mt-[16px] flex w-full flex-col gap-[12px]">
