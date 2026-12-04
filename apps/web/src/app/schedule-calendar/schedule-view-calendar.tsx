@@ -5,6 +5,7 @@ import { useQueries } from '@tanstack/react-query';
 import { MonthCalendar, usePersonalTodos, type CalendarEvent, type PersonalTodo } from '@miceplans/ui';
 import { createPersistedStore, usePersisted } from '@miceplans/ui/persisted-store';
 import { getToken } from '../../lib/api';
+import { eventColor } from '../../lib/event-color';
 import { eventItemsList, getEventItemsListQueryKey, useEventsList, useGetMe } from '../../lib/api/generated/endpoints';
 import { dueAsBar, isCalendarScoped, itemRange } from './calendar-items';
 import { PersonalTodoDialog } from './personal-todo-dialog';
@@ -42,6 +43,7 @@ const cursorStore = createPersistedStore<Cursor>({ key: LS_CURSOR, fallback: thi
 export function ScheduleViewCalendar({
   mine = false,
   dashboard = false,
+  memberOnly = false,
   gridGap,
   padX,
 }: {
@@ -52,6 +54,8 @@ export function ScheduleViewCalendar({
    * 옅은 행사 색 막대로 함께 보인다. 내 할 일(개인 Todo·내가 담당인 할 일)은 마감일만 있어도 하루짜리 빗금 막대로 그린다.
    */
   dashboard?: boolean;
+  /** 대시보드 내 행사 탭: 공개 행사는 빼고 내가 멤버로 지정된 행사와 그 스케줄·할 일만 보인다 */
+  memberOnly?: boolean;
   gridGap?: number;
   padX?: number;
 }) {
@@ -66,7 +70,7 @@ export function ScheduleViewCalendar({
   const calendarKey = cursorReady ? 'saved' : 'initial';
 
   const personalTodos = usePersonalTodos();
-  const { myTasks, eventItems } = useEventItemsCalendar(me.data?.id ?? null);
+  const { myTasks, eventItems } = useEventItemsCalendar(me.data?.id ?? null, memberOnly);
   const [managing, setManaging] = useState(false);
   const todos = useMemo(() => {
     const list = todosOn ? [...personalTodos.todos, ...myTasks] : EMPTY_TODOS;
@@ -77,17 +81,18 @@ export function ScheduleViewCalendar({
   const eventsQuery = useEventsList(undefined, { query: { enabled: getToken() !== null } });
   const calendarEvents = useMemo<CalendarEvent[]>(() => {
     const periods = (eventsQuery.data ?? [])
-      .filter((ev) => !dashboard || isCalendarScoped(ev))
+      .filter((ev) => !dashboard || isCalendarScoped(ev, memberOnly))
       .map((ev) => ({
         id: ev.id,
         title: ev.name,
         start: ev.startDate,
         end: ev.endDate,
-        color: ev.color,
+        // 색이 없는 행사는 표의 점과 같은 ID 기반 대체색을 쓴다.
+        color: eventColor(ev.color, ev.id),
         href: `/events/detail?id=${ev.id}`,
       }));
     return dashboard ? [...periods, ...eventItems] : periods;
-  }, [eventsQuery.data, eventItems, dashboard]);
+  }, [eventsQuery.data, eventItems, dashboard, memberOnly]);
 
   const manageButton = (
     <button
@@ -151,7 +156,7 @@ const EMPTY_TODOS: PersonalTodo[] = [];
  * - eventItems: 공개 행사·내가 멤버인 행사의 스케줄·할 일·하위 할 일(취소 제외, 할 일은 완료도 제외) 중 날짜가 있는 항목.
  *   myTasks에 들어간 항목은 중복으로 그리지 않는다.
  */
-function useEventItemsCalendar(meId: string | null): { myTasks: PersonalTodo[]; eventItems: CalendarEvent[] } {
+function useEventItemsCalendar(meId: string | null, memberOnly: boolean): { myTasks: PersonalTodo[]; eventItems: CalendarEvent[] } {
   const events = useEventsList(undefined, { query: { enabled: meId !== null } });
   const eventList = useMemo(() => events.data ?? [], [events.data]);
   const itemQueries = useQueries({
@@ -167,7 +172,7 @@ function useEventItemsCalendar(meId: string | null): { myTasks: PersonalTodo[]; 
   const myTasks: PersonalTodo[] = [];
   const eventItems: CalendarEvent[] = [];
   eventList.forEach((ev, i) => {
-    const scoped = isCalendarScoped(ev);
+    const scoped = isCalendarScoped(ev, memberOnly);
     for (const it of itemQueries[i]?.data ?? []) {
       if (it.status === '취소') continue;
       const isTask = it.kind !== 'program';
@@ -185,7 +190,7 @@ function useEventItemsCalendar(meId: string | null): { myTasks: PersonalTodo[]; 
       if (!scoped) continue;
       const range = itemRange(it);
       if (!range) continue;
-      eventItems.push({ id: `item:${it.id}`, title, ...range, color: ev.color, href: `/events/detail?id=${ev.id}`, soft: true });
+      eventItems.push({ id: `item:${it.id}`, title, ...range, color: eventColor(ev.color, ev.id), href: `/events/detail?id=${ev.id}`, soft: true });
     }
   });
   return { myTasks, eventItems };

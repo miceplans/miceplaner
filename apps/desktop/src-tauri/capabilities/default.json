@@ -1,7 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "MICEPLANNER 기본 창만 허용한다.",
-  "windows": ["main"],
-  "permissions": ["core:default", "notification:default"]
+  "description": "MICEPLANNER 기본 창과 알림만 허용한다. 알림을 누르면 창을 앞으로 가져오도록 포커스·최소화 해제만 추가로 허용한다.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "notification:default",
+    "core:window:allow-set-focus",
+    "core:window:allow-unminimize"
+  ]
 }

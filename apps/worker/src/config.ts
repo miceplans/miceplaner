@@ -5,6 +5,8 @@
  */
 export const EMBED_BATCH = 4;
 export const EMBED_TIMEOUT_MS = 55_000;
+/** 요약 한 건의 상한. 넘기면 요약 없이 넘어간다(파일 변환은 이미 끝났다). */
+export const SUMMARY_TIMEOUT_MS = 30_000;
 
 export const config = {
   get databaseUrl(): string {
@@ -23,5 +25,14 @@ export const config = {
   /** TEI `--api-key`. 운영 TEI는 CloudFront로 공개되므로 TEI_URL과 함께 둔다. */
   get teiApiKey(): string {
     return process.env.TEI_API_KEY ?? '';
+  },
+  /**
+   * 자료 파일 요약용 LLM. API와 같은 엔드포인트·모델 기본값을 쓰고 키(LLM_API_KEY)만 환경 변수로 받는다.
+   * 키가 없으면 요약을 만들지 않고 웹은 변환 문서 앞부분 미리보기를 보여 준다.
+   */
+  get llm(): { baseUrl: string; apiKey: string; model: string } | null {
+    const { LLM_BASE_URL, LLM_API_KEY: apiKey, LLM_MODEL } = process.env;
+    if (!apiKey) return null;
+    return { baseUrl: LLM_BASE_URL || 'https://api.z.ai/api/anthropic', apiKey, model: LLM_MODEL || 'glm-4.5-flash' };
   },
 };

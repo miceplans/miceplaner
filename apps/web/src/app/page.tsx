@@ -6,8 +6,7 @@ import { NoticeList } from './notice-list';
 import { ViewTabs, type ViewTab } from '@miceplans/ui';
 import { AppShell } from '@miceplans/ui/sidebar';
 import { ScheduleViewCalendar } from './schedule-calendar/schedule-view-calendar';
-import { getToken } from '../lib/api';
-import { useEventsList, useGetMe } from '../lib/api/generated/endpoints';
+import { useEventsList } from '../lib/api/generated/endpoints';
 import type { EventListItemDto } from '@miceplans/contracts';
 
 const TABS: ViewTab[] = [
@@ -39,18 +38,11 @@ function toRow(event: EventListItemDto): EventRow {
 export default function HomePage() {
   const [tab, setTab] = useState(0);
   const events = useEventsList();
-  const me = useGetMe({ query: { enabled: getToken() !== null, staleTime: Infinity } });
-  const rows = useMemo(() => (events.data ?? []).map(toRow), [events.data]);
-  // PM·AM 이름은 다중이면 ', '로 묶여 오므로 포함 여부로 본다. 로그인 정보가 없으면 비워 둔다.
-  const meName = me.data?.name ?? null;
+  // 내 행사 탭은 내가 멤버로 지정된 행사(역할 무관)만 보인다. 판정은 목록 응답의 isMember다.
+  const mine = tab === 2;
   const shown = useMemo(
-    () =>
-      tab === 2
-        ? meName
-          ? rows.filter((row) => [row.pm, row.am].some((names) => names.split(',').map((s) => s.trim()).includes(meName)))
-          : []
-        : rows,
-    [tab, meName, rows],
+    () => (events.data ?? []).filter((event) => !mine || event.isMember).map(toRow),
+    [events.data, mine],
   );
   return (
     <AppShell active="events">
@@ -67,7 +59,7 @@ export default function HomePage() {
         ) : (
           <div className="flex w-full flex-col gap-[24px]">
             <EventTable key={tab} initial={shown} />
-            <ScheduleViewCalendar dashboard gridGap={19} padX={20} />
+            <ScheduleViewCalendar dashboard memberOnly={mine} gridGap={19} padX={20} />
           </div>
         )}
       </div>

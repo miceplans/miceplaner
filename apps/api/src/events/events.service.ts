@@ -126,6 +126,7 @@ export class EventsService {
     this.rt.eventChanged(eventId);
     this.rt.grantEventMemberAccess(eventId, targetUserId);
     await this.collab.revalidateEventAccess(eventId, targetUserId);
+    this.rt.notification(targetUserId);
     return eventMemberDto.parse(row);
   }
 

@@ -30,6 +30,8 @@
 
 미니 아바타 팔레트(16px, 흰색 1.5px 테두리, Bold 이니셜): `#ffaf20` `#f567a5` `#4a8cff` `#2ebd85` → `avatarPalette`(tokens.ts)
 
+행사 대표색 팔레트(행사 점·캘린더 막대, 흰색 글자): `#9f4676` `#a43f3d` `#a65a39` `#a9793c` `#ac8c3e` → `EVENT_COLOR_PALETTE`(`apps/web/src/lib/event-color.ts`, DB `event-repository.ts`와 같은 값)
+
 ### 표면(배경)·보더
 
 | 토큰 | 값 | 용도 |

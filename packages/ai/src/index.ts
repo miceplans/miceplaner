@@ -7,3 +7,4 @@ export type { RetryInfo } from './retry';
 export * from './privacy';
 export * from './eval/cases';
 export * from './eval/run';
+export * from './summarize';

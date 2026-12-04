@@ -1,5 +1,6 @@
+import { summarizeDoc, type LlmClient } from '@miceplans/ai';
 import type { EmbedDocJob, ParseFileJob } from '@miceplans/contracts';
-import { chunksMissingEmbedding, createDocPage, getFile, hasVector, markFile, reindexDocPage, saveDocBody, setChunkEmbeddings, withContext, type Pool } from '@miceplans/db';
+import { chunksMissingEmbedding, createDocPage, getFile, hasVector, listUsers, markFile, reindexDocPage, saveDocBody, setChunkEmbeddings, setFileSummary, withContext, type Pool } from '@miceplans/db';
 import type { Embedder } from '@miceplans/knowledge/embed';
 import { toVectorLiteral } from '@miceplans/knowledge/embed';
 import { parseFile, UnsupportedFileError } from '@miceplans/knowledge/parse';
@@ -12,6 +13,9 @@ export type Deps = {
   embedder: Embedder | null;
   /** 파싱이 끝난 문서의 임베딩 작업을 넣는다. 임베딩이 꺼져 있으면 호출하지 않는다. */
   enqueueEmbed: (job: EmbedDocJob) => Promise<void>;
+  /** 없으면 요약을 만들지 않는다. */
+  llm?: LlmClient | null;
+  summaryTimeoutMs?: number;
 };
 
 /** 사용자에게 보이는 실패 사유는 짧게 자른다. */
@@ -40,12 +44,28 @@ export function parseFileHandler(deps: Deps) {
         return page.id;
       });
       if (deps.embedder) await deps.enqueueEmbed({ docId, ctx });
+      await summarize(deps, { fileId, title: file.name, markdown, ctx });
     } catch (error) {
       if (error instanceof UnsupportedFileError) return fail(error.message); // 다시 해도 같은 결과라 재시도하지 않는다
       if (final) return fail(`변환에 실패했다: ${reason(error)}`);
       throw error;
     }
   };
+}
+
+/**
+ * 변환이 끝난 파일의 한 문장 요약을 만들어 저장한다. 요약은 보조 정보라 실패해도 파일 상태를 바꾸거나 재시도하지 않는다
+ * (재시도하면 이미 끝난 변환과 LLM 호출을 다시 하게 된다). 이름 가림에는 업로더 권한으로 보이는 직원 이름을 쓴다.
+ */
+async function summarize(deps: Deps, { fileId, title, markdown, ctx }: { fileId: string; title: string; markdown: string; ctx: ParseFileJob['ctx'] }): Promise<void> {
+  if (!deps.llm || !markdown.trim()) return;
+  try {
+    const names = await withContext(deps.pool, ctx, async (db) => (await listUsers(db)).map((u) => u.name));
+    const summary = await summarizeDoc(deps.llm, { title, markdown, names, signal: AbortSignal.timeout(deps.summaryTimeoutMs ?? 30_000) });
+    if (summary) await withContext(deps.pool, ctx, (db) => setFileSummary(db, fileId, summary));
+  } catch (error) {
+    console.warn(`파일 요약 실패 (${fileId}): ${reason(error)}`);
+  }
 }
 
 /** 문서에서 임베딩이 비어 있는 청크만 채운다. 본문이 다시 색인되면 청크가 새로 생겨 다음 작업이 다시 채운다. */

@@ -26,7 +26,8 @@ const SELECT_COLUMNS = `e.id, e.client_id AS "clientId", e.name, to_char(e.start
 
 const FROM = `FROM events e LEFT JOIN clients c ON c.id = e.client_id`;
 
-const EVENT_COLOR_PALETTE = ['#f567a5', '#4a8cff', '#2ebd85', '#ffaf20', '#8e6de8', '#31b8c6'] as const;
+/** 행사 대표색 팔레트. 웹 `apps/web/src/lib/event-color.ts`, 마이그레이션 0036과 같은 값을 쓴다. */
+const EVENT_COLOR_PALETTE = ['#9f4676', '#a43f3d', '#a65a39', '#a9793c', '#ac8c3e'] as const;
 const randomEventColor = () => EVENT_COLOR_PALETTE[Math.floor(Math.random() * EVENT_COLOR_PALETTE.length)]!;
 
 /** 조회 필터는 날짜·고객사·상태다. 권한 밖 행사는 RLS가 걸러낸다. */
@@ -142,12 +143,19 @@ export async function removeEventMember(client: PoolClient, actorId: string, eve
   return true;
 }
 
-/** 역할 변경은 권한 변경이라 감사 로그 대상이다 (명세 3.1). */
+/** 역할 변경은 권한 변경이라 감사 로그 대상이다 (명세 3.1). 역할이 실제로 바뀌면 당사자에게 알림을 남긴다. */
 export async function changeEventMemberRole(client: PoolClient, actorId: string, eventId: string, userId: string, role: EventMemberRole): Promise<EventMemberRow | undefined> {
-  const { rows } = await client.query<EventMemberRow>(`UPDATE event_members SET role = $3 WHERE event_id = $1 AND user_id = $2 RETURNING event_id AS "eventId", user_id AS "userId", role`, [eventId, userId, role]);
-  const row = rows[0];
-  if (!row) return undefined;
+  const { rows } = await client.query<EventMemberRow & { previousRole: EventMemberRole }>(
+    `WITH prev AS (SELECT role FROM event_members WHERE event_id = $1 AND user_id = $2 FOR UPDATE)
+     UPDATE event_members m SET role = $3 FROM prev WHERE m.event_id = $1 AND m.user_id = $2
+     RETURNING m.event_id AS "eventId", m.user_id AS "userId", m.role, prev.role AS "previousRole"`,
+    [eventId, userId, role],
+  );
+  const updated = rows[0];
+  if (!updated) return undefined;
+  const { previousRole, ...row } = updated;
   await client.query(`INSERT INTO audit_log (event_id, actor_id, action, detail) VALUES ($1, $2, 'member.role.change', $3)`, [eventId, actorId, JSON.stringify({ userId, role })]);
+  if (previousRole !== role) await notifyMemberChanged(client, eventId, userId, 'role', role);
   return row;
 }
 
@@ -178,10 +186,13 @@ export async function setEventClient(client: PoolClient, actorId: string, eventI
   return assigned;
 }
 
-async function notifyMemberChanged(client: PoolClient, eventId: string, userId: string, change: 'add' | 'remove') {
+const MEMBER_ROLE_LABELS: Record<EventMemberRole, string> = { pm: 'PM', am: 'AM', design: '디자인 담당', video: '영상 담당', member: '일반 멤버' };
+
+async function notifyMemberChanged(client: PoolClient, eventId: string, userId: string, change: 'add' | 'remove' | 'role', role?: EventMemberRole) {
   const { rows } = await client.query<{ name: string }>(`SELECT name FROM events WHERE id = $1`, [eventId]);
   const title = rows[0]?.name ?? '행사';
-  await client.query(`INSERT INTO notifications (recipient_id, event_id, kind, title) VALUES ($1, $2, 'member_changed', $3)`, [userId, eventId, `${title} (${change === 'add' ? '추가' : '삭제'})`]);
+  const label = change === 'add' ? '추가' : change === 'remove' ? '삭제' : `역할 변경: ${MEMBER_ROLE_LABELS[role!]}`;
+  await client.query(`INSERT INTO notifications (recipient_id, event_id, kind, title) VALUES ($1, $2, 'member_changed', $3)`, [userId, eventId, `${title} (${label})`]);
 }
 
 // ── 사용자·고객사 조회 ──────────────────────────────────────────────────────

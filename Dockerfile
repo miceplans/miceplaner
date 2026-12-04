@@ -136,6 +136,7 @@ CMD ["node_modules/.bin/tsx", "src/main.ts"]
 FROM base AS worker-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/worker/package.json apps/worker/
+COPY packages/ai/package.json packages/ai/
 COPY packages/config/package.json packages/config/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/db/package.json packages/db/
@@ -153,6 +154,8 @@ COPY --from=worker-deps /app/apps/worker/node_modules ./apps/worker/node_modules
 COPY --from=worker-deps /app/packages ./packages
 COPY package.json pnpm-workspace.yaml ./
 COPY packages/config packages/config
+COPY packages/ai/src packages/ai/src
+COPY packages/ai/tsconfig.json packages/ai/
 COPY packages/contracts/src packages/contracts/src
 COPY packages/contracts/tsconfig.json packages/contracts/
 COPY packages/db/src packages/db/src

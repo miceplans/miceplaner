@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { LlmClient } from '@miceplans/ai';
 import { createPool, getDocPage, getFile, hasVector, insertFile, searchChunksDense, searchChunksFts, withContext, type DbContext, type Pool } from '@miceplans/db';
 import { connectTestAdmin, type TestAdmin } from '@miceplans/db/testing';
 import { openProducer, runWorker, type Producer } from '@miceplans/queue';
@@ -38,6 +39,7 @@ const upload = async (name: string, content: string) => {
   await producer.enqueueParseFile({ fileId: file.id, ctx });
   return file.id;
 };
+const llmInputs: string[] = [];
 const status = (fileId: string) => withContext(app, ctx, (db) => getFile(db, fileId));
 
 beforeAll(async () => {
@@ -53,7 +55,17 @@ beforeAll(async () => {
   store = fsStore(dir);
   producer = await openProducer(process.env.DATABASE_URL!);
   const embedder: Embedder = async (t) => { embedCalls.push(t.length); return fakeEmbedder(t); };
-  const deps = { pool: app, store, embedder: vector ? embedder : null, enqueueEmbed: producer.enqueueEmbedDoc };
+  // 요약 모델은 받은 본문 첫 줄을 그대로 돌려주는 가짜다. 이름 가림 결과를 함께 확인한다.
+  const llm: LlmClient = {
+    model: 'fake',
+    async *stream({ messages }) {
+      const user = String(messages.find((m) => m.role === 'user')?.content ?? '');
+      llmInputs.push(user);
+      if (user.includes('요약실패')) throw new Error('LLM 다운');
+      yield { type: 'text', delta: `요약: ${user.split('<document>\n')[1]?.split('\n')[0] ?? ''}` };
+    },
+  };
+  const deps = { pool: app, store, embedder: vector ? embedder : null, enqueueEmbed: producer.enqueueEmbedDoc, llm };
   stopWorker = (await runWorker(process.env.DATABASE_URL!, { parseFile: parseFileHandler(deps), embedDoc: embedDocHandler(deps) })).stop;
 });
 afterAll(async () => {
@@ -75,6 +87,19 @@ describe('파일 변환 worker', () => {
     expect(page!.bodyMd).toContain('케이터링 업체는');
     const hits = await withContext(app, ctx, (db) => searchChunksFts(db, "'케이터링':*", { limit: 5 }));
     expect(hits.map((h) => h.docId)).toContain(file.docId);
+  });
+
+  it('변환 뒤 이름을 가린 채 LLM 요약을 만들어 저장한다', async () => {
+    const fileId = await upload('개요.txt', '담당 pm이 3월 행사를 맡는다\n둘째 줄');
+    await expect.poll(async () => (await status(fileId))?.summary, { timeout: 15_000, interval: 200 }).toBe('요약: 담당 pm이 3월 행사를 맡는다');
+    const sent = llmInputs.find((t) => t.includes('3월 행사'))!;
+    expect(sent).toMatch(/담당 <PERSON_\d{3}>이 3월 행사/);
+  });
+
+  it('요약이 실패해도 파일은 ready이고 요약만 비어 있다', async () => {
+    const fileId = await upload('요약실패.txt', '본문');
+    await expect.poll(async () => (await status(fileId))?.status, { timeout: 15_000, interval: 200 }).toBe('ready');
+    expect((await status(fileId))!.summary).toBeNull();
   });
 
   it('지원하지 않는 형식은 재시도 없이 사유와 함께 failed가 된다', async () => {

@@ -55,6 +55,19 @@ describe('event_files RLS', () => {
     expect(await withContext(app, as.client, (db) => listFiles(db, EVENT))).toEqual([]);
   });
 
+  it('변환이 끝나면 목록에 변환 문서 첫 청크를 미리보기로 준다', async () => {
+    const f = await upload('개요.docx');
+    expect(f.preview).toBeNull();
+    const doc = await withContext(app, as.pm, (db) => createDocPage(db, { eventId: EVENT, title: '개요.docx', visibility: 'members', bodyMd: '개요' }));
+    const long = `# 행사 개요\n\n${'가'.repeat(400)}`;
+    await withContext(app, as.pm, async (db) => {
+      await replaceChunks(db, doc.id, EVENT, [{ index: 0, heading: '', content: long }, { index: 1, heading: '', content: '두 번째' }]);
+      await markFile(db, f.id, { status: 'ready', docId: doc.id });
+    });
+    const row = (await withContext(app, as.member, (db) => listFiles(db, EVENT))).find((r) => r.id === f.id);
+    expect(row?.preview).toBe(long.slice(0, 300));
+  });
+
   it('삭제는 soft delete이고 변환 문서·색인·감사 로그가 따라온다', async () => {
     const f = await upload('삭제.txt');
     const doc = await withContext(app, as.pm, (db) => createDocPage(db, { eventId: EVENT, title: '삭제.txt', visibility: 'members', bodyMd: '내용' }));

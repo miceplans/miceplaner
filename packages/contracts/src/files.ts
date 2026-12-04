@@ -19,6 +19,10 @@ export const fileDto = z.object({
   error: z.string().nullable(),
   uploadedBy: uuid,
   createdAt: isoDateTime,
+  /** LLM이 만든 한두 문장 요약(최대 200자). LLM이 꺼져 있거나 실패했으면 null이고 웹은 preview를 대신 보여 준다. */
+  summary: z.string().nullable(),
+  /** 변환 문서의 첫 부분(최대 300자, Markdown 그대로). 변환 전이거나 변환 문서를 볼 수 없으면 null이다. */
+  preview: z.string().nullable(),
 });
 export type FileDto = z.infer<typeof fileDto>;
 

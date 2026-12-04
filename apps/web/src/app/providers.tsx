@@ -6,6 +6,7 @@ import { SidebarRecentProvider, SidebarUserProvider, type SidebarUser } from '@m
 import { ApiError, getToken } from '../lib/api';
 import { useEventsList, useGetMe } from '../lib/api/generated/endpoints';
 import { DesktopNotifications } from './desktop-notifications';
+import { RealtimeProvider } from './realtime-provider';
 
 /**
  * 서버 상태 캐시. 요청을 줄이는 쪽으로 기본값을 잡는다:
@@ -61,5 +62,5 @@ export function Providers({ children }: { children: ReactNode }) {
         },
       }),
   );
-  return <QueryClientProvider client={client}><DesktopNotifications /><SidebarUser><SidebarRecentEvents>{children}</SidebarRecentEvents></SidebarUser></QueryClientProvider>;
+  return <QueryClientProvider client={client}><RealtimeProvider><DesktopNotifications /><SidebarUser><SidebarRecentEvents>{children}</SidebarRecentEvents></SidebarUser></RealtimeProvider></QueryClientProvider>;
 }

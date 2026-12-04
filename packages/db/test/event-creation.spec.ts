@@ -45,6 +45,10 @@ describe('행사 생성 (F-02)', () => {
     const log = await admin.query(`SELECT action FROM audit_log WHERE event_id = $1`, [event.id]);
     expect(log.rows).toContainEqual({ action: 'event.create' });
   });
+  it('색을 보내지 않으면 행사 대표색 팔레트 5색 중 하나를 지정한다', async () => {
+    const event = await newEvent(as.staff, '색 자동 지정');
+    expect(['#9f4676', '#a43f3d', '#a65a39', '#a9793c', '#ac8c3e']).toContain(event.color);
+  });
   it('Client는 행사를 만들 수 없다', async () => {
     await expect(newEvent(as.client, 'x')).rejects.toThrow(/내부 직원만/);
   });
@@ -143,6 +147,16 @@ describe('디자인 담당 역할 (0023)', () => {
     expect(eventListItemDto.parse(await withContext(app, as.staff, (db) => getEvent(db, event.id)))).toMatchObject({ designName: null });
     const log = await admin.query(`SELECT action FROM audit_log WHERE event_id = $1`, [event.id]);
     expect(log.rows.map((r) => r.action)).toEqual(expect.arrayContaining(['member.add', 'member.role.change']));
+  });
+  it('역할이 바뀌면 당사자에게 member_changed 알림이 가고, 같은 역할로 바꾸면 알림이 없다', async () => {
+    const event = await newEvent(as.staff, '영상 지정');
+    await withContext(app, as.staff, (db) => addEventMember(db, U.staff, event.id, U.member, 'member'));
+    await withContext(app, as.staff, (db) => changeEventMemberRole(db, U.staff, event.id, U.member, 'video'));
+    await withContext(app, as.staff, (db) => changeEventMemberRole(db, U.staff, event.id, U.member, 'video'));
+    const received = await withContext(app, as.member, (db) => listNotifications(db));
+    const roleNotices = received.filter((n) => n.kind === 'member_changed' && n.eventId === event.id && n.title.includes('역할 변경'));
+    expect(roleNotices.map((n) => n.title)).toEqual(['영상 지정 (역할 변경: 영상 담당)']);
+    expect(notificationDto.parse(roleNotices[0])).toBeDefined();
   });
 });
 
