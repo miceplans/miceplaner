@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { getToken } from '@/lib/api';
 import { useNotificationsList } from '@/lib/api/generated/endpoints';
 import {
@@ -8,6 +9,7 @@ import {
   desktopNotificationsEnabled,
   ensureNotificationPermission,
   isDesktopShell,
+  listenDesktopNotificationClicks,
   notificationPermissionUndecided,
   sendDesktopNotification,
 } from '@/lib/desktop';
@@ -35,6 +37,21 @@ export function DesktopNotifications() {
     window.addEventListener(DESKTOP_NOTIFICATION_CHANGE, refresh);
     return () => window.removeEventListener(DESKTOP_NOTIFICATION_CHANGE, refresh);
   }, []);
+
+  // 데스크톱 앱에서 알림을 누르면 알림 화면으로 간다(웹은 Notification.onclick이 처리한다).
+  const router = useRouter();
+  useEffect(() => {
+    if (!enabled || !isDesktopShell()) return;
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void listenDesktopNotificationClicks(() => router.push('/notifications'))
+      .then((stop) => (cancelled ? stop() : (unlisten = stop)))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [enabled, router]);
 
   // 권한 요청: 데스크톱 앱은 바로, 브라우저는 사용자 동작이 있어야 하므로 첫 클릭·키 입력 때 한 번 묻는다.
   useEffect(() => {

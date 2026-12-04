@@ -70,3 +70,21 @@ export async function sendDesktopNotification(body: string, tag?: string): Promi
     if (window.location.pathname !== '/notifications') window.location.assign('/notifications');
   };
 }
+
+/**
+ * 데스크톱 앱에서 알림을 누르면(`tap`) 창을 앞으로 가져오고 onClick을 부른다.
+ * 리스너가 있어야 플러그인이 클릭을 알려 주므로 알림을 띄우기 전에 등록한다.
+ * Windows는 토스트가 화면에 떠 있는 동안의 클릭만 알려 주고, 알림 센터로 넘어간 뒤의 클릭은 알려 주지 않는다.
+ * 반환값은 등록 해제 함수다. 데스크톱 앱이 아니면 아무것도 하지 않는다.
+ */
+export async function listenDesktopNotificationClicks(onClick: () => void): Promise<() => void> {
+  if (!isDesktopShell()) return () => {};
+  const [{ onAction }, { getCurrentWindow }] = await Promise.all([import('@tauri-apps/plugin-notification'), import('@tauri-apps/api/window')]);
+  const listener = await onAction((event) => {
+    if (event.actionId !== 'tap') return;
+    const appWindow = getCurrentWindow();
+    void appWindow.unminimize().then(() => appWindow.setFocus()).catch(() => undefined);
+    onClick();
+  });
+  return () => void listener.unregister();
+}
