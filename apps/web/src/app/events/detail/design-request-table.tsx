@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Checkbox, ConfirmDialog, Input, Select, StatusPill, toast } from '@miceplans/ui';
 import { AddPropertyButton, PROP_COL_WIDTH, PropCell, PropHeaderCell, useCustomProps } from './custom-props';
 import { ProductNameCombobox } from './product-name-combobox';
@@ -19,6 +20,7 @@ import {
   type Team,
 } from './event-products-model';
 import { Required, TableTitle } from './product-table-ui';
+import { exportProductsPptx, exportProductsXlsx, importProductsExcel, importProductsPptx, loadProductDraft, saveProductDraft } from './event-product-files';
 
 const A = '/assets/event-detail';
 
@@ -26,12 +28,51 @@ const PART_OPTIONS = PART_FILTERS.filter((p): p is ProductPart => p !== '전체'
 
 const INITIAL_ROWS: Record<Team, RequestRow[]> = { planning: [], design: [] };
 
-/** 디자인 요청 표의 더보기 메뉴. 업로드·다운로드는 파일 기능 구현 전까지 메뉴로만 닫는다. */
-function MoreMenu() {
+/** 디자인 요청 표 파일 작업 메뉴. */
+function MoreMenu({ onImport, onExport }: { onImport: () => void; onExport: () => void }) {
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const placeMenu = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = 168;
+      const height = 88;
+      const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+      const top = rect.bottom + height + 8 <= window.innerHeight ? rect.bottom + 4 : Math.max(8, rect.top - height - 4);
+      setPosition({ top, left });
+    };
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!triggerRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    placeMenu();
+    window.addEventListener('resize', placeMenu);
+    window.addEventListener('scroll', placeMenu, true);
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('resize', placeMenu);
+      window.removeEventListener('scroll', placeMenu, true);
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [open]);
+
   return (
-    <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+    <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-label="더보기"
         aria-haspopup="menu"
@@ -41,24 +82,25 @@ function MoreMenu() {
       >
         <img alt="" src={`${A}/more-vert.svg`} className="size-[24px]" />
       </button>
-      {open && (
-        <div role="menu" className="absolute right-0 top-full z-20 mt-[4px] flex flex-col rounded-lg bg-surface shadow-card">
+      {open && position && createPortal(
+        <div ref={menuRef} role="menu" aria-label="제작물 파일 작업" style={position} className="fixed z-[1000] flex min-w-[168px] flex-col rounded-lg border border-solid border-border bg-surface p-[4px] shadow-card">
           {[
-            { icon: 'ios-share', label: '파일 업로드' },
-            { icon: 'download', label: '파일 다운로드' },
+            { icon: 'ios-share', label: '파일 업로드', action: onImport },
+            { icon: 'download', label: '파일 다운로드', action: onExport },
           ].map((m) => (
             <button
               key={m.icon}
               type="button"
               role="menuitem"
-              onClick={() => setOpen(false)}
+              onClick={() => { setOpen(false); m.action(); }}
               className="flex items-center gap-[4px] whitespace-nowrap rounded-lg p-[8px] text-left text-[15px] text-fg-secondary hover:bg-surface-subtle"
             >
               <img alt="" src={`${A}/${m.icon}.svg`} className="size-[19px]" />
               {m.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -78,9 +120,26 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
   const [editingId, setEditingId] = useState<string | null>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const excelInput = useRef<HTMLInputElement>(null);
+  const pptInput = useRef<HTMLInputElement>(null);
 
   const visible = matchPart(rows, part);
   const deletingRow = deletingId ? (rows.find((r) => r.id === deletingId) ?? null) : null;
+
+  const replaceWith = (next: RequestRow[], source: string) => {
+    if (!window.confirm(`${source}에서 ${next.length}개 항목을 불러옵니다. 현재 표 항목을 교체할까요?`)) return;
+    setRows(next);
+    toast.info(`${next.length}개 제작물을 불러왔습니다.`);
+  };
+  const importFile = async (file: File, kind: 'Excel' | 'PPT') => {
+    try {
+      const imported = kind === 'Excel' ? await importProductsExcel(file) : await importProductsPptx(file);
+      replaceWith(imported, kind);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `${kind} 파일을 읽지 못했습니다.`);
+    }
+  };
+  const exportPpt = () => { void exportProductsPptx(eventName, visible).catch((error) => toast.error(error instanceof Error ? error.message : 'PPT 파일을 만들지 못했습니다.')); };
 
   const update = (id: string, patch: Partial<RequestRow>) => setRows((list) => list.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const remove = (id: string) => setRows((list) => list.filter((r) => r.id !== id));
@@ -107,7 +166,7 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
     requestAnimationFrame(() => tableRef.current?.querySelector<HTMLInputElement>(`[data-row-id="${id}"] input`)?.focus());
   };
 
-  const canDownload = !planning || part === '디자인';
+  const canDownload = true;
 
   return (
     <section className="flex w-full flex-col gap-[12px]">
@@ -116,18 +175,19 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
         {canEdit && <AddPropertyButton onAdd={cp.addProp} />}
         <span className="flex-1" />
         {canDownload && (
-          <button
-            type="button"
-            onClick={() => downloadDesignRequests(eventName, visible)}
-            className="flex h-[32px] items-center gap-[6px] rounded-sm border border-solid border-border px-[12px] text-base font-medium text-fg-secondary hover:bg-surface-subtle"
-          >
-            <img alt="" src={`${A}/download.svg`} className="size-[16px]" />
-            요청 목록 다운로드
-          </button>
+          <div className="flex items-center gap-[6px]">
+            <button type="button" onClick={() => exportProductsXlsx(eventName, visible)} className="flex h-[32px] items-center gap-[6px] rounded-sm border border-solid border-border px-[12px] text-base font-medium text-fg-secondary hover:bg-surface-subtle"><img alt="" src={`${A}/download.svg`} className="size-[16px]" />Excel 다운로드</button>
+            <button type="button" onClick={exportPpt} className="flex h-[32px] items-center rounded-sm border border-solid border-border px-[12px] text-base font-medium text-fg-secondary hover:bg-surface-subtle">PPT 다운로드</button>
+            <button type="button" onClick={() => downloadDesignRequests(eventName, visible)} className="flex h-[32px] items-center rounded-sm border border-solid border-border px-[12px] text-base font-medium text-fg-secondary hover:bg-surface-subtle">CSV 다운로드</button>
+          </div>
         )}
         {canEdit && (
           <div className="flex items-center gap-[12px]">
-            {planning && <MoreMenu />}
+            {planning && <MoreMenu onImport={() => excelInput.current?.click()} onExport={() => exportProductsXlsx(eventName, visible)} />}
+            <button type="button" onClick={() => { try { saveProductDraft(eventId, rows); toast.info('이 브라우저에 임시 저장했습니다.'); } catch { toast.error('임시 저장에 실패했습니다.'); } }} className="flex items-center rounded-lg border border-solid border-border px-[10px] py-[8px] text-[14px] text-fg-secondary hover:bg-surface-subtle">임시 저장</button>
+            <button type="button" onClick={() => { try { const saved = loadProductDraft(eventId); if (!saved) { toast.error('저장된 임시 항목이 없습니다.'); return; } replaceWith(saved.map((row) => ({ ...row, id: crypto.randomUUID() })), '임시 저장'); } catch { toast.error('임시 저장 파일을 읽지 못했습니다.'); } }} className="flex items-center rounded-lg border border-solid border-border px-[10px] py-[8px] text-[14px] text-fg-secondary hover:bg-surface-subtle">임시 불러오기</button>
+            <button type="button" onClick={() => excelInput.current?.click()} className="flex items-center rounded-lg border border-solid border-border px-[10px] py-[8px] text-[14px] text-fg-secondary hover:bg-surface-subtle">Excel 불러오기</button>
+            <button type="button" onClick={() => pptInput.current?.click()} className="flex items-center rounded-lg border border-solid border-border px-[10px] py-[8px] text-[14px] text-fg-secondary hover:bg-surface-subtle">PPT 불러오기</button>
             <button type="button" onClick={add} className="flex items-center gap-[4px] rounded-lg bg-brand p-[8px] text-[15px] text-fg-inverse">
               <img alt="" src={`${A}/add.svg`} className="size-[18px]" />
               새 항목 추가
@@ -136,6 +196,8 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
         )}
       </div>
       {!canEdit && <p className="m-0 text-sm text-fg-tertiary">행사 멤버만 디자인 요청을 추가·수정할 수 있습니다.</p>}
+      <input ref={excelInput} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file, 'Excel'); e.currentTarget.value = ''; }} />
+      <input ref={pptInput} type="file" accept=".pptx" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file, 'PPT'); e.currentTarget.value = ''; }} />
       <div ref={tableRef} className="overflow-x-auto">
         <div className="flex flex-col" style={{ minWidth: 1480 + cp.props.length * PROP_COL_WIDTH }}>
           <div className={`flex items-center gap-[12px] rounded-t-lg px-[14px] py-[8px] ${HEAD}`}>

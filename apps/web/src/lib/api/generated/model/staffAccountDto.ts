@@ -14,6 +14,12 @@ export interface StaffAccountDto {
   name: string;
   email: string;
   jobTitle: string;
+  /** @nullable */
+  phoneNumber: string | null;
+  /** @nullable */
+  birthday: string | null;
+  /** @nullable */
+  hireDate: string | null;
   team?: string;
   subTeam?: string;
   role: StaffAccountDtoRole;
