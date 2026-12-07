@@ -26,10 +26,12 @@ export function exportProductsXlsx(eventName: string, rows: RequestRow[]) {
 
 type PptxSlide = { background: { color: string }; addText: (text: string, options: Record<string, unknown>) => void; addTable: (rows: { text: string; options?: Record<string, unknown> }[][], options: Record<string, unknown>) => void; addShape: (shape: string, options: Record<string, unknown>) => void };
 type Pptx = { layout: string; author: string; subject: string; ShapeType: { rect: string }; addSlide: () => PptxSlide; writeFile: (options: { fileName: string }) => Promise<void> };
-declare global { interface Window { PptxGenJS?: new () => Pptx } }
+declare global { interface Window { PptxGenJS?: new () => Pptx; JSZip?: typeof JSZip } }
 
 async function getPptx(): Promise<Pptx> {
   if (!window.PptxGenJS) {
+    // The browser build of PptxGenJS expects JSZip as a global peer dependency.
+    window.JSZip ??= JSZip;
     await new Promise<void>((resolve, reject) => {
       const script = document.createElement('script');
       script.src = '/vendor/pptxgen.min.js';
