@@ -127,7 +127,7 @@ export function downloadDesignRequests(eventName: string, rows: RequestRow[]) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `design-requests-${eventName.replace(/[\\/:*?"<>|\s]+/g, '-')}.csv`;
+  a.download = `제작물-${eventName.trim().replace(/[\\/:*?"<>|\s]+/g, '-') || '행사'}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
