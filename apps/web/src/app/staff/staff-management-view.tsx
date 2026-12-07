@@ -22,7 +22,7 @@ export function StaffManagementView() {
   const activeCount = (list.data ?? []).filter((staff) => staff.employmentStatus === 'active').length;
   const adminCount = (list.data ?? []).filter((staff) => staff.employmentStatus === 'active' && staff.role === 'super_admin').length;
 
-  const change = async (id: string, body: { role?: 'super_admin' | 'staff'; employmentStatus?: 'active' | 'departed'; jobTitle?: string }) => {
+  const change = async (id: string, body: { role?: 'super_admin' | 'staff'; employmentStatus?: 'active' | 'departed'; jobTitle?: string; phoneNumber?: string | null; birthday?: string | null; hireDate?: string | null }) => {
     setMessage('');
     try {
       await update.mutateAsync({ id, data: body });
@@ -57,16 +57,19 @@ export function StaffManagementView() {
           </div>
           {message ? <p role="status" className="m-0 border-b border-border bg-brand-tint px-[16px] py-[9px] text-sm text-fg">{message}</p> : null}
           <div className="mobile-table-scroll overflow-x-auto">
-            <table className="w-full min-w-[900px] border-collapse text-left">
-              <thead><tr className="border-b border-border bg-surface-sunken text-xs text-fg-tertiary"><th className="px-[16px] py-[10px]">직원</th><th className="px-[16px] py-[10px]">팀</th><th className="px-[16px] py-[10px]">직급</th><th className="px-[16px] py-[10px]">가입일</th><th className="px-[16px] py-[10px]">권한</th><th className="px-[16px] py-[10px]">상태</th><th className="px-[16px] py-[10px] text-right">관리</th></tr></thead>
+            <table className="w-full min-w-[1380px] border-collapse text-left">
+              <thead><tr className="border-b border-border bg-surface-sunken text-xs text-fg-tertiary"><th className="px-[16px] py-[10px]">직원</th><th className="px-[16px] py-[10px]">팀</th><th className="px-[16px] py-[10px]">직급</th><th className="px-[16px] py-[10px]">입사일</th><th className="px-[16px] py-[10px]">생일</th><th className="px-[16px] py-[10px]">전화번호</th><th className="px-[16px] py-[10px]">계정 가입일</th><th className="px-[16px] py-[10px]">권한</th><th className="px-[16px] py-[10px]">상태</th><th className="px-[16px] py-[10px] text-right">관리</th></tr></thead>
               <tbody>
-                {list.isPending ? <tr><td colSpan={7} className="px-[16px] py-[24px] text-center text-sm text-fg-tertiary">직원 목록을 불러오는 중…</td></tr> : null}
-                {list.isError ? <tr><td colSpan={7} className="px-[16px] py-[24px] text-center text-sm text-error-delay">직원 목록을 불러오지 못했습니다.</td></tr> : null}
-                {!list.isPending && !list.isError && rows.length === 0 ? <tr><td colSpan={7} className="px-[16px] py-[24px] text-center text-sm text-fg-tertiary">조건에 맞는 직원이 없습니다.</td></tr> : null}
+                {list.isPending ? <tr><td colSpan={10} className="px-[16px] py-[24px] text-center text-sm text-fg-tertiary">직원 목록을 불러오는 중…</td></tr> : null}
+                {list.isError ? <tr><td colSpan={10} className="px-[16px] py-[24px] text-center text-sm text-error-delay">직원 목록을 불러오지 못했습니다.</td></tr> : null}
+                {!list.isPending && !list.isError && rows.length === 0 ? <tr><td colSpan={10} className="px-[16px] py-[24px] text-center text-sm text-fg-tertiary">조건에 맞는 직원이 없습니다.</td></tr> : null}
                 {rows.map((staff) => <tr key={staff.id} className="border-b border-border last:border-0">
                   <td className="px-[16px] py-[12px]"><div className="font-semibold text-fg">{staff.name}</div><div className="mt-[2px] text-xs text-fg-tertiary">{staff.email}</div></td>
                   <td className="px-[16px] py-[12px] text-sm text-fg-secondary">{teamLabel(staff) || '-'}</td>
                   <td className="px-[16px] py-[12px]"><JobTitleInput key={`${staff.id}:${staff.jobTitle}`} name={staff.name} value={staff.jobTitle} disabled={update.isPending} onSave={(jobTitle) => change(staff.id, { jobTitle })} /></td>
+                  <td className="px-[16px] py-[12px]"><StaffDateInput key={`${staff.id}:hire:${staff.hireDate}`} label={`${staff.name} 입사일`} value={staff.hireDate} disabled={update.isPending} onSave={(hireDate) => change(staff.id, { hireDate })} /></td>
+                  <td className="px-[16px] py-[12px]"><StaffBirthdayInput key={`${staff.id}:birthday:${staff.birthday}`} name={staff.name} value={staff.birthday} disabled={update.isPending} onSave={(birthday) => change(staff.id, { birthday })} /></td>
+                  <td className="px-[16px] py-[12px]"><StaffPhoneInput key={`${staff.id}:phone:${staff.phoneNumber}`} name={staff.name} value={staff.phoneNumber} disabled={update.isPending} onSave={(phoneNumber) => change(staff.id, { phoneNumber })} /></td>
                   <td className="px-[16px] py-[12px] text-sm text-fg-secondary">{staff.joinedAt.slice(0, 10)}</td>
                   <td className="px-[16px] py-[12px]"><span className={`rounded-full px-[9px] py-[4px] text-xs font-semibold ${staff.role === 'super_admin' ? 'bg-brand-tint text-brand' : 'bg-surface-chip text-fg-secondary'}`}>{staff.role === 'super_admin' ? '대표 관리자' : '직원'}</span></td>
                   <td className="px-[16px] py-[12px]"><span className={`rounded-full px-[9px] py-[4px] text-xs font-semibold ${staff.employmentStatus === 'active' ? 'bg-success-bg text-success-deep' : 'bg-surface-chip text-fg-tertiary'}`}>{staff.employmentStatus === 'active' ? '재직' : '퇴사'}</span></td>
@@ -117,4 +120,25 @@ function JobTitleInput({ name, value, disabled, onSave }: { name: string; value:
       className="h-[30px] w-[120px] rounded-sm border border-transparent bg-transparent px-[8px] text-sm text-fg-secondary outline-none hover:border-border focus:border-brand focus:bg-surface disabled:opacity-60"
     />
   );
+}
+
+function StaffDateInput({ label, value, disabled, onSave }: { label: string; value: string | null; disabled: boolean; onSave: (value: string | null) => void }) {
+  return <input type="date" aria-label={label} value={value ?? ''} disabled={disabled} onChange={(event) => onSave(event.target.value || null)} className="h-[34px] rounded-sm border border-border bg-surface px-[8px] text-sm text-fg outline-none focus:border-brand disabled:opacity-50" />;
+}
+
+function StaffBirthdayInput({ name, value, disabled, onSave }: { name: string; value: string | null; disabled: boolean; onSave: (value: string | null) => void }) {
+  const [draft, setDraft] = useState(value ?? '');
+  const commit = () => {
+    const next = draft.trim().replace('.', '-') || null;
+    if (next === null || /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(next)) {
+      if (next !== value) onSave(next);
+    } else setDraft(value ?? '');
+  };
+  return <input type="text" aria-label={`${name} 생일`} placeholder="MM-DD" value={draft} maxLength={5} disabled={disabled} onChange={(event) => setDraft(event.target.value)} onBlur={commit} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} className="h-[34px] w-[90px] rounded-sm border border-border bg-surface px-[8px] text-sm text-fg outline-none focus:border-brand disabled:opacity-50" />;
+}
+
+function StaffPhoneInput({ name, value, disabled, onSave }: { name: string; value: string | null; disabled: boolean; onSave: (value: string | null) => void }) {
+  const [draft, setDraft] = useState(value ?? '');
+  const commit = () => { const next = draft.trim() || null; if (next !== value) onSave(next); };
+  return <input type="tel" aria-label={`${name} 전화번호`} value={draft} maxLength={30} disabled={disabled} onChange={(event) => setDraft(event.target.value)} onBlur={commit} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} className="h-[34px] w-[140px] rounded-sm border border-border bg-surface px-[8px] text-sm text-fg outline-none focus:border-brand disabled:opacity-50" />;
 }

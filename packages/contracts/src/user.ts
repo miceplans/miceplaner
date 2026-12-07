@@ -27,6 +27,9 @@ export const staffAccountDto = z.object({
   name: z.string(),
   email: z.string(),
   jobTitle: z.string(),
+  phoneNumber: z.string().nullable(),
+  birthday: z.string().nullable(),
+  hireDate: z.string().nullable(),
   team: z.string().optional(),
   subTeam: z.string().optional(),
   role: z.enum(['super_admin', 'staff']),
@@ -41,7 +44,10 @@ export const updateStaffAccountBody = z.object({
   employmentStatus: employmentStatus.optional(),
   /** 직급은 하이웍스에 없어 대표가 직접 입력한다. 빈 문자열은 직급을 비운다. */
   jobTitle: z.string().trim().max(50).optional(),
-}).refine((value) => value.role !== undefined || value.employmentStatus !== undefined || value.jobTitle !== undefined, '변경할 값을 입력하세요.');
+  phoneNumber: z.string().trim().max(30).nullable().optional(),
+  birthday: z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/).nullable().optional(),
+  hireDate: z.string().date().nullable().optional(),
+}).refine((value) => Object.keys(value).length > 0, '변경할 값을 입력하세요.');
 export type UpdateStaffAccountBody = z.infer<typeof updateStaffAccountBody>;
 
 export const clientDto = z.object({ id: uuid, name: z.string() });

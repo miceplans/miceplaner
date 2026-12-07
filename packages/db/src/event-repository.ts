@@ -197,9 +197,9 @@ async function notifyMemberChanged(client: PoolClient, eventId: string, userId: 
 
 // ── 사용자·고객사 조회 ──────────────────────────────────────────────────────
 
-export type UserRow = { id: string; name: string; email: string; jobTitle: string; role: Role; annualLeaveDays: number; employmentStatus: 'active' | 'departed'; joinedAt: string; departedAt: string | null };
+export type UserRow = { id: string; name: string; email: string; jobTitle: string; phoneNumber: string | null; birthday: string | null; hireDate: string | null; role: Role; annualLeaveDays: number; employmentStatus: 'active' | 'departed'; joinedAt: string; departedAt: string | null };
 
-const USER_COLUMNS = `id, name, email, job_title AS "jobTitle", role, annual_leave_days::float8 AS "annualLeaveDays", employment_status AS "employmentStatus", ${isoTs('joined_at', 'joinedAt')}, to_char(departed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "departedAt"`;
+const USER_COLUMNS = `id, name, email, job_title AS "jobTitle", phone_number AS "phoneNumber", birthday, to_char(hire_date, 'YYYY-MM-DD') AS "hireDate", role, annual_leave_days::float8 AS "annualLeaveDays", employment_status AS "employmentStatus", ${isoTs('joined_at', 'joinedAt')}, to_char(departed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "departedAt"`;
 
 /** 낮은 권한 주체는 RLS가 걸러낸다. 목록은 낮은 권한만 볼 수 있다. */
 export async function listUsers(client: PoolClient): Promise<UserRow[]> {
@@ -212,8 +212,8 @@ export async function listStaffAccounts(client: PoolClient): Promise<UserRow[]> 
   return rows;
 }
 
-export async function updateStaffAccount(client: PoolClient, id: string, patch: { role?: 'super_admin' | 'staff'; employmentStatus?: 'active' | 'departed'; jobTitle?: string }): Promise<UserRow | undefined> {
-  await client.query(`SELECT manage_staff_account($1, $2, $3, $4)`, [id, patch.role ?? null, patch.employmentStatus ?? null, patch.jobTitle ?? null]);
+export async function updateStaffAccount(client: PoolClient, id: string, patch: { role?: 'super_admin' | 'staff'; employmentStatus?: 'active' | 'departed'; jobTitle?: string; phoneNumber?: string | null; birthday?: string | null; hireDate?: string | null }): Promise<UserRow | undefined> {
+  await client.query(`SELECT manage_staff_account($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [id, patch.role ?? null, patch.employmentStatus ?? null, patch.jobTitle ?? null, patch.phoneNumber ?? null, patch.birthday ?? null, patch.hireDate ?? null, patch.phoneNumber !== undefined, patch.birthday !== undefined, patch.hireDate !== undefined]);
   return getUserById(client, id);
 }
 
