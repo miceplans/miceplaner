@@ -1,5 +1,5 @@
-/** 행사 대표색 팔레트(2026-12-04 결정): 자주·빨강·주황·호박·겨자 5색. 막대 글자는 흰색이다. DB(`event-repository.ts`)와 같은 값을 쓴다. */
-export const EVENT_COLOR_PALETTE = ['#9f4676', '#a43f3d', '#a65a39', '#a9793c', '#ac8c3e'] as const;
+/** 행사 대표색 팔레트(2026-12-08 결정): 분홍·빨강·주황·노랑·보라·파랑·초록 7색. 막대 글자는 흰색이다. DB(`event-repository.ts`)와 같은 값을 쓴다. */
+export const EVENT_COLOR_PALETTE = ['#e865a8', '#ec5b56', '#f08253', '#f7c85c', '#8b3bc3', '#4562be', '#66c17f'] as const;
 
 /** 새 행사는 팔레트에서 대표색을 무작위로 배정한다. */
 export function randomEventColor(): string {
