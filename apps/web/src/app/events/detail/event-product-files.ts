@@ -9,6 +9,7 @@ const columns = [
 const statuses: Record<RequestStatus, string> = { draft: '작성 중', pending: '승인 대기', success: '승인 완료', reject: '반려' };
 const statusFrom = (value: string): RequestStatus => value.includes('승인 완료') || value === 'success' ? 'success' : value.includes('대기') || value === 'pending' ? 'pending' : value.includes('반려') || value === 'reject' ? 'reject' : 'draft';
 const filename = (name: string) => name.trim().replace(/[\\/:*?"<>|\s]+/g, '-') || '행사';
+const pptFilename = (name: string) => name.trim().replace(/[\\/:*?"<>|]+/g, '-') || '제작물 리스트';
 const rowValues = (r: RequestRow) => [r.name, r.part, r.due, r.size, r.qty, r.material, r.vendor, r.contact, r.note, r.negotiating ? '예' : '아니오', statuses[r.status]];
 
 export function exportProductsXlsx(eventName: string, rows: RequestRow[]) {
@@ -24,8 +25,8 @@ export function exportProductsXlsx(eventName: string, rows: RequestRow[]) {
   XLSX.writeFile(book, `제작물-${filename(eventName)}.xlsx`);
 }
 
-type PptxSlide = { background: { color: string }; addText: (text: string, options: Record<string, unknown>) => void; addTable: (rows: { text: string; options?: Record<string, unknown> }[][], options: Record<string, unknown>) => void; addShape: (shape: string, options: Record<string, unknown>) => void };
-type Pptx = { layout: string; author: string; subject: string; ShapeType: { rect: string }; addSlide: () => PptxSlide; writeFile: (options: { fileName: string }) => Promise<void> };
+type PptxSlide = { addText: (text: string, options: Record<string, unknown>) => void; addImage: (options: Record<string, unknown>) => void; addShape: (shape: string, options: Record<string, unknown>) => void };
+type Pptx = { layout: string; author: string; subject: string; addSlide: () => PptxSlide; writeFile: (options: { fileName: string }) => Promise<void> };
 declare global { interface Window { PptxGenJS?: new () => Pptx; JSZip?: typeof JSZip } }
 
 async function getPptx(): Promise<Pptx> {
@@ -44,29 +45,81 @@ async function getPptx(): Promise<Pptx> {
   return new window.PptxGenJS();
 }
 
-export async function exportProductsPptx(eventName: string, rows: RequestRow[]) {
+async function loadLogoDataUrl() {
+  const response = await fetch('/assets/design-list-logo.png');
+  if (!response.ok) throw new Error('PPT 로고 파일을 불러오지 못했습니다.');
+  const blob = await response.blob();
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('PPT 로고를 읽지 못했습니다.'));
+    reader.onerror = () => reject(new Error('PPT 로고를 읽지 못했습니다.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function exportProductsPptx(eventName: string, rows: RequestRow[], project: { period?: string; place?: string; pm?: string; org?: string } = {}) {
   const ppt = await getPptx();
-  ppt.layout = 'LAYOUT_WIDE';
+  ppt.layout = 'LAYOUT_16x9';
   ppt.author = 'MICEPLANNER';
-  ppt.subject = '행사 제작물 목록';
+  ppt.subject = '행사 제작물 발주 가이드';
+  const logo = await loadLogoDataUrl();
+  const projName = eventName.trim() || '제작물 리스트';
+  const FONT_BOLD = '프리젠테이션 8 Bold';
+  const FONT_EXTRA = '프리젠테이션 8 ExtraBold';
+  const FONT_MEDIUM = '프리젠테이션 5 Medium';
+  const slideHeight = 5.625;
+  const logoW = 1.5;
+  const logoH = 0.28;
+
+  // Reference format: one cover slide, followed by one production item per slide.
   const cover = ppt.addSlide();
-  cover.background = { color: 'F5F7FB' };
-  cover.addText('제작물 목록', { x: 0.7, y: 1.35, w: 11.8, h: 0.65, fontFace: 'Malgun Gothic', fontSize: 30, bold: true, color: '23334D' });
-  cover.addText(eventName, { x: 0.7, y: 2.15, w: 11.8, h: 0.5, fontFace: 'Malgun Gothic', fontSize: 21, color: '56657A' });
-  cover.addText(new Date().toLocaleDateString('ko-KR'), { x: 0.7, y: 6.65, w: 11.8, h: 0.3, fontFace: 'Malgun Gothic', fontSize: 11, color: '718096' });
-  const pages = rows.length ? rows : [];
-  for (let offset = 0; offset < pages.length; offset += 5) {
+  cover.addText(new Date().toLocaleDateString(), { x: 0.4, y: 0.3, w: '40%', fontFace: FONT_MEDIUM, fontSize: 12, color: '000000', align: 'left' });
+  cover.addText(project.pm ?? '', { x: '55%', y: 0.3, w: '40%', fontFace: FONT_MEDIUM, fontSize: 12, color: '000000', align: 'right' });
+  cover.addText(projName, { x: 0, y: '35%', w: '100%', fontFace: FONT_EXTRA, fontSize: 52, color: '000000', align: 'center', name: 'Text 2' });
+  cover.addText(`${project.period ?? ''}, ${project.place ?? ''}`, { x: 0, y: '50%', w: '100%', fontFace: FONT_MEDIUM, fontSize: 20, color: '000000', align: 'center', name: 'Text 3' });
+  cover.addText('제작물 리스트', { x: 0, y: '68%', w: '100%', fontFace: FONT_EXTRA, fontSize: 32, color: '000000' });
+  cover.addText(project.org ?? '', { x: 0, y: '80%', w: '100%', fontFace: FONT_EXTRA, fontSize: 15, color: '000000', align: 'center', name: 'Text 5' });
+  cover.addImage({ data: logo, x: (10 - logoW) / 2, y: slideHeight * 0.95 - logoH, w: logoW, h: logoH });
+
+  for (const row of rows) {
     const slide = ppt.addSlide();
-    slide.background = { color: 'FFFFFF' };
-    slide.addText(`${eventName} · 제작물 ${offset + 1}–${Math.min(offset + 5, pages.length)}`, { x: 0.45, y: 0.25, w: 12.4, h: 0.4, fontFace: 'Malgun Gothic', fontSize: 18, bold: true, color: '23334D' });
-    const data: { text: string; options?: Record<string, unknown> }[][] = [
-      ['품명', '파트', '사이즈 · 수량', '재질 · 업체', '비고 · 상태'].map((text) => ({ text, options: { bold: true, color: 'FFFFFF', fill: '5A6F91' } })),
-      ...pages.slice(offset, offset + 5).map((r) => [r.name, r.part, `${r.size}${r.qty ? ` · ${r.qty}` : ''}`, `${r.material}${r.vendor ? `\n${r.vendor}` : ''}`, `${r.note}${r.note ? '\n' : ''}${statuses[r.status]}`].map((text) => ({ text }))),
-    ];
-    slide.addTable(data, { x: 0.45, y: 0.95, w: 12.4, h: 5.7, rowH: 0.92, colW: [2.15, 1.05, 2.5, 3.2, 3.5], fontFace: 'Malgun Gothic', fontSize: 12, color: '253247', border: { type: 'solid', color: 'DCE3EC', pt: 0.7 }, fill: { color: 'FFFFFF' }, valign: 'middle', margin: 0.1 });
-    slide.addShape(ppt.ShapeType.rect, { x: 0.45, y: 0.82, w: 12.4, h: 0.08, line: { color: '5A6F91', transparency: 100 }, fill: { color: '5A6F91' } });
+    const lineY = 0.47;
+    const lineW = 9;
+    const centerX = (10 - lineW) / 2;
+    slide.addText(row.name, { x: 0.4, y: 0.3, w: '60%', fontFace: FONT_EXTRA, fontSize: 14, color: '000000', align: 'left', name: 'Text 0' });
+    slide.addText(projName, { x: '55%', y: 0.3, w: '40%', fontFace: FONT_EXTRA, fontSize: 14, color: '000000', align: 'right' });
+    slide.addShape('rect', { x: centerX, y: lineY - 0.05, w: 0.5, h: 0.05, fill: { color: '000000' } });
+    slide.addShape('line', { x: centerX, y: lineY, w: lineW, h: 0, line: { color: '000000', width: 0.5 } });
+    slide.addText(`규격: ${row.size}  /  수량: ${row.qty}  /  재질: ${row.material}  /  발주업체: ${row.vendor}  /  연락처: ${row.contact}`, { x: centerX, y: lineY + 0.3, w: lineW, align: 'left', fontFace: FONT_MEDIUM, fontSize: 10, color: '000000', name: 'Text 4' });
+    if (row.note) slide.addText(row.note, { x: centerX, y: lineY + 0.55, w: lineW, align: 'left', fontFace: FONT_MEDIUM, fontSize: 9, color: '888888', name: 'Text 6' });
+
+    const targetSize = row.size.includes('(') ? row.size.match(/\((.*?)\)/)?.[1] ?? row.size : row.size;
+    const nums = targetSize.match(/\d+/g);
+    if (nums && nums.length >= 2) {
+      const widthMm = Number(nums[0]);
+      const heightMm = Number(nums[1]);
+      let rectW = widthMm * 0.03937;
+      let rectH = heightMm * 0.03937;
+      const widthRatio = widthMm > 210 && rectW > 8 ? 8 / rectW : 1;
+      const heightRatio = heightMm > 120 && rectH > 3.5 ? 3.5 / rectH : 1;
+      const ratio = Math.min(widthRatio, heightRatio);
+      rectW *= ratio;
+      rectH *= ratio;
+      const rectX = (10 - rectW) / 2;
+      const rectY = 1.2 + (3.5 - rectH) / 2;
+      slide.addShape('rect', { x: rectX, y: rectY, w: rectW, h: rectH, fill: { color: 'cce8ff' }, line: { color: '3b57ff', width: 1 } });
+      slide.addText(`${widthMm} x ${heightMm} (mm)`, { x: rectX, y: rectY + rectH + 0.1, w: rectW, fontSize: 10, fontFace: FONT_MEDIUM, align: 'center', color: '666666' });
+    } else if (row.size.includes('현장 실측') || row.size.includes('협의중')) {
+      const boxSize = 1.5;
+      const rectX = (10 - boxSize) / 2;
+      const rectY = 1.2 + (3.5 - boxSize) / 2;
+      slide.addShape('rect', { x: rectX, y: rectY, w: boxSize, h: boxSize, fill: { color: 'fff0f0' }, line: { color: 'ff0000', width: 1, dashType: 'dash' } });
+      const warningText = row.size.includes('현장 실측') ? '현장실측 필요' : '사이즈 협의중';
+      slide.addText(warningText, { x: rectX, y: rectY, w: boxSize, h: boxSize, fontSize: 14, fontFace: FONT_BOLD, align: 'center', valign: 'middle', color: 'ff0000' });
+    }
+    slide.addImage({ data: logo, x: 10 - logoW - 0.4, y: slideHeight * 0.95 - logoH, w: logoW, h: logoH, transparency: 70 });
   }
-  await ppt.writeFile({ fileName: `제작물-${filename(eventName)}.pptx` });
+  await ppt.writeFile({ fileName: `${pptFilename(projName)}_발주가이드.pptx` });
 }
 
 const normalize = (v: unknown) => String(v ?? '').trim();
