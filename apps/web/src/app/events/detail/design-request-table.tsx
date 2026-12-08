@@ -104,7 +104,7 @@ function MoreMenu({ actions }: { actions: { icon: string; label: string; action:
 }
 
 /** 디자인 요청: 행사 멤버는 팀과 상관없이 항목을 추가·수정하고(명세 F-04), 그 밖의 직원은 보기만 한다. 승인·반려도 행사 멤버만 한다. */
-export function DesignRequestTable({ team, canEdit, part = '전체', eventName = '행사', eventId = 'default', rows: controlledRows, onRowsChange }: { team: Team; canEdit: boolean; part?: PartFilter; eventName?: string; eventId?: string; rows?: RequestRow[]; onRowsChange?: (rows: RequestRow[]) => void }) {
+export function DesignRequestTable({ team, canEdit, part = '전체', eventName = '행사', eventId = 'default', eventPeriod = '', eventPlace = '', eventPm = '', eventOrg = '', rows: controlledRows, onRowsChange }: { team: Team; canEdit: boolean; part?: PartFilter; eventName?: string; eventId?: string; eventPeriod?: string; eventPlace?: string; eventPm?: string; eventOrg?: string; rows?: RequestRow[]; onRowsChange?: (rows: RequestRow[]) => void }) {
   const cp = useCustomProps(`${eventId}:design-request`);
   const [ownRows, setOwnRows] = useState(INITIAL_ROWS[team]);
   const rows = controlledRows ?? ownRows;
@@ -136,7 +136,7 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
       toast.error(error instanceof Error ? error.message : `${kind} 파일을 읽지 못했습니다.`);
     }
   };
-  const exportPpt = () => { void exportProductsPptx(eventName, visible).catch((error) => toast.error(error instanceof Error ? error.message : 'PPT 파일을 만들지 못했습니다.')); };
+  const exportPpt = () => { void exportProductsPptx(eventName, visible, { period: eventPeriod, place: eventPlace, pm: eventPm, org: eventOrg }).catch((error) => toast.error(error instanceof Error ? error.message : 'PPT 파일을 만들지 못했습니다.')); };
   const fileActions = [
     { icon: 'download', label: 'Excel 다운로드', action: () => exportProductsXlsx(eventName, visible) },
     { icon: 'download', label: 'PPT 다운로드', action: exportPpt },

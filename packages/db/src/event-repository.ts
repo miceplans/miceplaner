@@ -27,7 +27,7 @@ const SELECT_COLUMNS = `e.id, e.client_id AS "clientId", e.name, to_char(e.start
 const FROM = `FROM events e LEFT JOIN clients c ON c.id = e.client_id`;
 
 /** 행사 대표색 팔레트. 웹 `apps/web/src/lib/event-color.ts`, 마이그레이션 0036과 같은 값을 쓴다. */
-const EVENT_COLOR_PALETTE = ['#9f4676', '#a43f3d', '#a65a39', '#a9793c', '#ac8c3e'] as const;
+const EVENT_COLOR_PALETTE = ['#e865a8', '#ec5b56', '#f08253', '#f7c85c', '#8b3bc3', '#4562be', '#66c17f'] as const;
 const randomEventColor = () => EVENT_COLOR_PALETTE[Math.floor(Math.random() * EVENT_COLOR_PALETTE.length)]!;
 
 /** 조회 필터는 날짜·고객사·상태다. 권한 밖 행사는 RLS가 걸러낸다. */

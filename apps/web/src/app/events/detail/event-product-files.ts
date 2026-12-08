@@ -9,6 +9,7 @@ const columns = [
 const statuses: Record<RequestStatus, string> = { draft: '작성 중', pending: '승인 대기', success: '승인 완료', reject: '반려' };
 const statusFrom = (value: string): RequestStatus => value.includes('승인 완료') || value === 'success' ? 'success' : value.includes('대기') || value === 'pending' ? 'pending' : value.includes('반려') || value === 'reject' ? 'reject' : 'draft';
 const filename = (name: string) => name.trim().replace(/[\\/:*?"<>|\s]+/g, '-') || '행사';
+const pptFilename = (name: string) => name.trim().replace(/[\\/:*?"<>|]+/g, '-') || '제작물 리스트';
 const rowValues = (r: RequestRow) => [r.name, r.part, r.due, r.size, r.qty, r.material, r.vendor, r.contact, r.note, r.negotiating ? '예' : '아니오', statuses[r.status]];
 
 export function exportProductsXlsx(eventName: string, rows: RequestRow[]) {
@@ -24,49 +25,158 @@ export function exportProductsXlsx(eventName: string, rows: RequestRow[]) {
   XLSX.writeFile(book, `제작물-${filename(eventName)}.xlsx`);
 }
 
-type PptxSlide = { background: { color: string }; addText: (text: string, options: Record<string, unknown>) => void; addTable: (rows: { text: string; options?: Record<string, unknown> }[][], options: Record<string, unknown>) => void; addShape: (shape: string, options: Record<string, unknown>) => void };
-type Pptx = { layout: string; author: string; subject: string; ShapeType: { rect: string }; addSlide: () => PptxSlide; writeFile: (options: { fileName: string }) => Promise<void> };
-declare global { interface Window { PptxGenJS?: new () => Pptx; JSZip?: typeof JSZip } }
+const PPTX_TEMPLATE = '/assets/design-list-template.pptx';
+const EMU_PER_INCH = 914400;
+const SLIDE_WIDTH_EMU = 9144000;
+const slideFile = (index: number) => `ppt/slides/slide${index}.xml`;
 
-async function getPptx(): Promise<Pptx> {
-  if (!window.PptxGenJS) {
-    // The browser build of PptxGenJS expects JSZip as a global peer dependency.
-    window.JSZip ??= JSZip;
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = '/vendor/pptxgen.min.js';
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('PPT 생성 모듈을 불러오지 못했습니다.'));
-      document.head.appendChild(script);
-    });
-  }
-  if (!window.PptxGenJS) throw new Error('PPT 생성 모듈을 찾을 수 없습니다.');
-  return new window.PptxGenJS();
+function findShape(doc: Document, name: string) {
+  return [...doc.getElementsByTagName('*')].find((node) => node.localName === 'sp' && [...node.getElementsByTagName('*')].some((child) => child.localName === 'cNvPr' && child.getAttribute('name') === name)) as Element | undefined;
 }
 
-export async function exportProductsPptx(eventName: string, rows: RequestRow[]) {
-  const ppt = await getPptx();
-  ppt.layout = 'LAYOUT_WIDE';
-  ppt.author = 'MICEPLANNER';
-  ppt.subject = '행사 제작물 목록';
-  const cover = ppt.addSlide();
-  cover.background = { color: 'F5F7FB' };
-  cover.addText('제작물 목록', { x: 0.7, y: 1.35, w: 11.8, h: 0.65, fontFace: 'Malgun Gothic', fontSize: 30, bold: true, color: '23334D' });
-  cover.addText(eventName, { x: 0.7, y: 2.15, w: 11.8, h: 0.5, fontFace: 'Malgun Gothic', fontSize: 21, color: '56657A' });
-  cover.addText(new Date().toLocaleDateString('ko-KR'), { x: 0.7, y: 6.65, w: 11.8, h: 0.3, fontFace: 'Malgun Gothic', fontSize: 11, color: '718096' });
-  const pages = rows.length ? rows : [];
-  for (let offset = 0; offset < pages.length; offset += 5) {
-    const slide = ppt.addSlide();
-    slide.background = { color: 'FFFFFF' };
-    slide.addText(`${eventName} · 제작물 ${offset + 1}–${Math.min(offset + 5, pages.length)}`, { x: 0.45, y: 0.25, w: 12.4, h: 0.4, fontFace: 'Malgun Gothic', fontSize: 18, bold: true, color: '23334D' });
-    const data: { text: string; options?: Record<string, unknown> }[][] = [
-      ['품명', '파트', '사이즈 · 수량', '재질 · 업체', '비고 · 상태'].map((text) => ({ text, options: { bold: true, color: 'FFFFFF', fill: '5A6F91' } })),
-      ...pages.slice(offset, offset + 5).map((r) => [r.name, r.part, `${r.size}${r.qty ? ` · ${r.qty}` : ''}`, `${r.material}${r.vendor ? `\n${r.vendor}` : ''}`, `${r.note}${r.note ? '\n' : ''}${statuses[r.status]}`].map((text) => ({ text }))),
-    ];
-    slide.addTable(data, { x: 0.45, y: 0.95, w: 12.4, h: 5.7, rowH: 0.92, colW: [2.15, 1.05, 2.5, 3.2, 3.5], fontFace: 'Malgun Gothic', fontSize: 12, color: '253247', border: { type: 'solid', color: 'DCE3EC', pt: 0.7 }, fill: { color: 'FFFFFF' }, valign: 'middle', margin: 0.1 });
-    slide.addShape(ppt.ShapeType.rect, { x: 0.45, y: 0.82, w: 12.4, h: 0.08, line: { color: '5A6F91', transparency: 100 }, fill: { color: '5A6F91' } });
+function setShapeText(doc: Document, name: string, value: string) {
+  const shape = findShape(doc, name);
+  const runs = shape ? [...shape.getElementsByTagName('*')].filter((node) => node.localName === 't') : [];
+  if (!runs.length) return;
+  runs[0]!.textContent = value;
+  for (const run of runs.slice(1)) run.textContent = '';
+}
+
+function setShapeGeometry(doc: Document, name: string, x: number, y: number, width: number, height?: number) {
+  const shape = findShape(doc, name);
+  const elements = shape ? [...shape.getElementsByTagName('*')] : [];
+  const off = elements.find((node) => node.localName === 'off');
+  const ext = elements.find((node) => node.localName === 'ext');
+  if (!off || !ext) return;
+  off.setAttribute('x', String(Math.round(x * EMU_PER_INCH)));
+  off.setAttribute('y', String(Math.round(y * EMU_PER_INCH)));
+  ext.setAttribute('cx', String(Math.round(width * EMU_PER_INCH)));
+  if (height !== undefined) ext.setAttribute('cy', String(Math.round(height * EMU_PER_INCH)));
+}
+
+function updateCover(doc: Document, eventName: string, project: { period?: string; place?: string; pm?: string; org?: string }) {
+  const date = new Intl.DateTimeFormat('ko-KR').format(new Date());
+  setShapeText(doc, 'Text 0', date);
+  setShapeText(doc, 'Text 1', project.pm ?? '');
+  setShapeText(doc, 'Text 2', eventName);
+  setShapeText(doc, 'Text 3', [project.period, project.place].filter(Boolean).join(', '));
+  setShapeText(doc, 'Text 5', project.org ?? '');
+}
+
+function updateProductSlide(doc: Document, eventName: string, row: RequestRow) {
+  setShapeText(doc, 'Text 0', row.name);
+  setShapeText(doc, 'Text 1', eventName);
+  setShapeText(doc, 'Text 4', `규격: ${row.size}  /  수량: ${row.qty}  /  재질: ${row.material}  /  발주업체: ${row.vendor}  /  연락처: ${row.contact}`);
+  setShapeText(doc, 'Text 5', row.note);
+
+  const targetSize = row.size.includes('(') ? row.size.match(/\((.*?)\)/)?.[1] ?? row.size : row.size;
+  const nums = targetSize.match(/\d+(?:\.\d+)?/g);
+  if (nums && nums.length >= 2) {
+    const widthMm = Number(nums[0]);
+    const heightMm = Number(nums[1]);
+    let rectW = widthMm * 0.03937;
+    let rectH = heightMm * 0.03937;
+    const scale = Math.min(widthMm > 210 && rectW > 8 ? 8 / rectW : 1, heightMm > 120 && rectH > 3.5 ? 3.5 / rectH : 1);
+    rectW *= scale;
+    rectH *= scale;
+    const rectX = (SLIDE_WIDTH_EMU / EMU_PER_INCH - rectW) / 2;
+    const rectY = 1.2 + (3.5 - rectH) / 2;
+    setShapeGeometry(doc, 'Shape 6', rectX, rectY, rectW, rectH);
+    setShapeGeometry(doc, 'Text 7', rectX, rectY + rectH + 0.1, rectW);
+    setShapeText(doc, 'Text 7', `${widthMm} x ${heightMm} (mm)`);
+  } else {
+    setShapeGeometry(doc, 'Shape 6', 4.25, 2.2, 1.5, 1.5);
+    setShapeGeometry(doc, 'Text 7', 4.25, 3.8, 1.5);
+    setShapeText(doc, 'Text 7', row.size.includes('현장 실측') ? '현장실측 필요' : row.size.includes('협의중') ? '사이즈 협의중' : row.size);
   }
-  await ppt.writeFile({ fileName: `제작물-${filename(eventName)}.pptx` });
+}
+
+function xmlText(doc: Document) {
+  return new XMLSerializer().serializeToString(doc);
+}
+
+export async function exportProductsPptx(eventName: string, rows: RequestRow[], project: { period?: string; place?: string; pm?: string; org?: string } = {}) {
+  const response = await fetch(PPTX_TEMPLATE);
+  if (!response.ok) throw new Error('PPT 기준 템플릿을 불러오지 못했습니다.');
+  const zip = await JSZip.loadAsync(await response.arrayBuffer());
+  const projName = eventName.trim() || '제작물 리스트';
+  const parser = new DOMParser();
+  const coverFile = zip.file(slideFile(1));
+  const productFile = zip.file(slideFile(2));
+  const presentationFile = zip.file('ppt/presentation.xml');
+  const presentationRelsFile = zip.file('ppt/_rels/presentation.xml.rels');
+  const contentTypesFile = zip.file('[Content_Types].xml');
+  const productRels = zip.file('ppt/slides/_rels/slide2.xml.rels');
+  if (!coverFile || !productFile || !presentationFile || !presentationRelsFile || !contentTypesFile || !productRels) throw new Error('PPT 기준 템플릿 구조가 올바르지 않습니다.');
+
+  const coverDoc = parser.parseFromString(await coverFile.async('string'), 'application/xml');
+  updateCover(coverDoc, projName, project);
+  zip.file(slideFile(1), xmlText(coverDoc));
+
+  const originalRels = await productRels.async('string');
+  const presentationDoc = parser.parseFromString(await presentationFile.async('string'), 'application/xml');
+  const relsDoc = parser.parseFromString(await presentationRelsFile.async('string'), 'application/xml');
+  const typesDoc = parser.parseFromString(await contentTypesFile.async('string'), 'application/xml');
+  const slideList = [...presentationDoc.getElementsByTagName('*')].find((el) => el.localName === 'sldIdLst');
+  const relationshipParent = relsDoc.documentElement;
+  const overrides = [...typesDoc.getElementsByTagName('*')].filter((el) => el.localName === 'Override');
+  const slideIdBase = Math.max(255, ...[...presentationDoc.getElementsByTagName('*')].filter((el) => el.localName === 'sldId').map((el) => Number(el.getAttribute('id')) || 0));
+  const relIdBase = Math.max(0, ...[...relationshipParent.children].map((el) => Number(el.getAttribute('Id')?.replace('rId', '')) || 0));
+  const relationshipNs = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  const presentationNs = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+  const officeRelNs = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const contentTypeNs = 'http://schemas.openxmlformats.org/package/2006/content-types';
+  const templateSlideXml = await productFile.async('string');
+
+  rows.forEach((row, index) => {
+    const slideNumber = index + 2;
+    const doc = parser.parseFromString(templateSlideXml, 'application/xml');
+    updateProductSlide(doc, projName, row);
+    zip.file(slideFile(slideNumber), xmlText(doc));
+    if (slideNumber > 2) {
+      const rels = parser.parseFromString(originalRels, 'application/xml');
+      for (const rel of [...rels.getElementsByTagName('*')].filter((el) => el.localName === 'Relationship' && el.getAttribute('Type')?.endsWith('/notesSlide'))) rel.remove();
+      zip.file(`ppt/slides/_rels/slide${slideNumber}.xml.rels`, xmlText(rels));
+    }
+    if (slideList && index > 0) {
+      const id = slideIdBase + index;
+      const relId = `rId${relIdBase + index}`;
+      const slideId = presentationDoc.createElementNS(presentationNs, 'p:sldId');
+      slideId.setAttribute('id', String(id));
+      slideId.setAttributeNS(officeRelNs, 'r:id', relId);
+      slideList.appendChild(slideId);
+      const rel = relsDoc.createElementNS(relationshipNs, 'Relationship');
+      rel.setAttribute('Id', relId);
+      rel.setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide');
+      rel.setAttribute('Target', `slides/slide${slideNumber}.xml`);
+      relationshipParent.appendChild(rel);
+    }
+    if (slideNumber > 2 && !overrides.some((el) => el.getAttribute('PartName') === `/${slideFile(slideNumber)}`)) {
+      const override = typesDoc.createElementNS(contentTypeNs, 'Override');
+      override.setAttribute('PartName', `/${slideFile(slideNumber)}`);
+      override.setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.presentationml.slide+xml');
+      typesDoc.documentElement.appendChild(override);
+    }
+  });
+
+  if (!rows.length && slideList) {
+    for (const id of [...slideList.children].filter((el) => el.localName === 'sldId' && el.getAttributeNS(officeRelNs, 'id') === 'rId3')) id.remove();
+    for (const rel of [...relationshipParent.children].filter((el) => el.getAttribute('Target') === 'slides/slide2.xml')) rel.remove();
+    for (const override of overrides.filter((el) => el.getAttribute('PartName') === '/ppt/slides/slide2.xml')) override.remove();
+    zip.remove(slideFile(2));
+    zip.remove('ppt/slides/_rels/slide2.xml.rels');
+  }
+
+  zip.file('ppt/presentation.xml', xmlText(presentationDoc));
+  zip.file('ppt/_rels/presentation.xml.rels', xmlText(relsDoc));
+  zip.file('[Content_Types].xml', xmlText(typesDoc));
+  const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `${pptFilename(projName)}_발주가이드.pptx`;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 const normalize = (v: unknown) => String(v ?? '').trim();

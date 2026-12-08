@@ -375,7 +375,7 @@ export function EventDetailView() {
         {team === 'design' && (
           <div className="flex w-full flex-col gap-[16px] pb-[8px]">
             <ProgressTable team="design" part={part} eventId={eventId} rows={products} />
-            <DesignRequestTable team="design" canEdit={canEditItems} part={part} eventId={eventId} eventName={event.name} rows={products} onRowsChange={setProducts} />
+            <DesignRequestTable team="design" canEdit={canEditItems} part={part} eventId={eventId} eventName={event.name} eventPeriod={event.period} eventPlace={event.place} eventPm={event.pm} eventOrg={event.client} rows={products} onRowsChange={setProducts} />
             <VideoSection eventId={eventId} />
           </div>
         )}
@@ -395,7 +395,7 @@ export function EventDetailView() {
         {tab === '제작물' && (
           <div className="mt-[24px] flex w-full flex-col gap-[24px]">
             <ProgressTable team="planning" part={part} eventId={eventId} rows={products} />
-            <DesignRequestTable team="planning" canEdit={canEditItems} part={part} eventId={eventId} eventName={event.name} rows={products} onRowsChange={setProducts} />
+            <DesignRequestTable team="planning" canEdit={canEditItems} part={part} eventId={eventId} eventName={event.name} eventPeriod={event.period} eventPlace={event.place} eventPm={event.pm} eventOrg={event.client} rows={products} onRowsChange={setProducts} />
             <VideoSection eventId={eventId} />
           </div>
         )}

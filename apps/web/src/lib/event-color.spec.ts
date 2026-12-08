@@ -12,8 +12,8 @@ describe('행사 대표색', () => {
     expect(eventColor(null, 'event-1')).toBe(color);
   });
 
-  it('팔레트는 자주·빨강·주황·호박·겨자 5색이다', () => {
-    expect(EVENT_COLOR_PALETTE).toEqual(['#9f4676', '#a43f3d', '#a65a39', '#a9793c', '#ac8c3e']);
+  it('팔레트는 분홍·빨강·주황·노랑·보라·파랑·초록 7색이다', () => {
+    expect(EVENT_COLOR_PALETTE).toEqual(['#e865a8', '#ec5b56', '#f08253', '#f7c85c', '#8b3bc3', '#4562be', '#66c17f']);
   });
 
   it('새 행사 색상은 팔레트 안에서 고른다', () => {
