@@ -73,7 +73,7 @@ export async function exportProductsPptx(eventName: string, rows: RequestRow[], 
 
   // Reference format: one cover slide, followed by one production item per slide.
   const cover = ppt.addSlide();
-  cover.addText(new Date().toLocaleDateString(), { x: 0.4, y: 0.3, w: '40%', fontFace: FONT_MEDIUM, fontSize: 12, color: '000000', align: 'left' });
+  cover.addText(new Date().toLocaleDateString('ko-KR'), { x: 0.4, y: 0.3, w: '40%', fontFace: FONT_MEDIUM, fontSize: 12, color: '000000', align: 'left' });
   cover.addText(project.pm ?? '', { x: '55%', y: 0.3, w: '40%', fontFace: FONT_MEDIUM, fontSize: 12, color: '000000', align: 'right' });
   cover.addText(projName, { x: 0, y: '35%', w: '100%', fontFace: FONT_EXTRA, fontSize: 52, color: '000000', align: 'center', name: 'Text 2' });
   cover.addText(`${project.period ?? ''}, ${project.place ?? ''}`, { x: 0, y: '50%', w: '100%', fontFace: FONT_MEDIUM, fontSize: 20, color: '000000', align: 'center', name: 'Text 3' });
