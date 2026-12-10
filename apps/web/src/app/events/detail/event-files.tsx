@@ -25,6 +25,7 @@ async function saveFile(file: Pick<FileDto, 'id' | 'name'>): Promise<void> {
   a.download = file.name;
   a.click();
   URL.revokeObjectURL(url);
+  toast.info('파일을 다운로드했습니다.');
 }
 
 const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
@@ -116,6 +117,7 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
     a.download = '행사 정보.csv';
     a.click();
     URL.revokeObjectURL(url);
+    toast.info('파일을 다운로드했습니다.');
   };
 
   const download = (file: FileDto) => void saveFile(file).catch((e: unknown) => toast.error(fail(e)));
