@@ -32,6 +32,8 @@ export const eventListItemDto = eventDto.extend({
   videoName: z.string().nullable(),
   /** 요청한 사용자가 이 행사의 멤버(역할 무관)인지. 홈 캘린더가 표시 범위를 정할 때 쓴다. */
   isMember: z.boolean(),
+  /** 요청한 사용자의 행사 멤버 역할(멤버가 아니면 null). 이름이 같은 직원이 있어도 id 기준으로 '내 행사'를 판정한다. */
+  myRole: z.enum(['pm', 'am', 'design', 'video', 'member']).nullable(),
 });
 export type EventListItemDto = z.infer<typeof eventListItemDto>;
 

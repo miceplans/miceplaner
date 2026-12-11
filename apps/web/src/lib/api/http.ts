@@ -1,4 +1,4 @@
-import { ApiError, apiBase, clearToken, getToken, STATUS_MESSAGE } from '../api';
+import { ApiError, apiBase, apiErrorFrom, clearToken, getToken, STATUS_MESSAGE } from '../api';
 
 /**
  * orval이 만든 모든 호출이 지나가는 fetch 래퍼. 세션 토큰·API 주소·401 처리·오류 메시지를 한곳에서 맡는다.
@@ -36,10 +36,8 @@ export async function http<T>(url: string, init: RequestInit = {}): Promise<T> {
       // Client 포털 화면이면 포털 로그인으로, 그 밖에는 내부 로그인으로 보낸다.
       window.location.replace(window.location.pathname.startsWith('/client') ? '/client/login' : '/login');
     }
-    const detail = (await res.json().catch(() => null)) as { message?: unknown } | null;
-    // 서버가 준 에러 문구를 그대로 보여 주고, 없으면 상태코드만 붙인 메시지를 쓴다.
-    const message = typeof detail?.message === 'string' && detail.message ? detail.message : `[${res.status}] 요청에 실패했습니다.`;
-    throw new ApiError(res.status, message);
+    // 서버가 준 에러 문구·코드를 그대로 넘기고, 문구가 없으면 상태코드만 붙인 메시지를 쓴다.
+    throw apiErrorFrom(res.status, (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null);
   }
   if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;
   const type = res.headers.get('content-type') ?? '';

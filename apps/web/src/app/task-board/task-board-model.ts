@@ -54,6 +54,7 @@ export const ALL = '전체 행사';
 
 export type SortMode = 'default' | 'due-asc' | 'due-desc';
 
+/** event는 행사 id다. */
 export type TaskFormValues = { title: string; event: string; schedule: string; due: string | null; who: string; status: string };
 
 export type DialogState = { mode: 'add'; status: string } | { mode: 'edit'; taskId: string };

@@ -5,6 +5,7 @@
  * 행사 운영 업무 API
  * OpenAPI spec version: 0.1.0
  */
+import type { EventListItemDtoMyRole } from './eventListItemDtoMyRole';
 import type { EventListItemDtoStatus } from './eventListItemDtoStatus';
 
 export interface EventListItemDto {
@@ -49,4 +50,6 @@ export interface EventListItemDto {
   /** @nullable */
   videoName: string | null;
   isMember: boolean;
+  /** @nullable */
+  myRole: EventListItemDtoMyRole;
 }

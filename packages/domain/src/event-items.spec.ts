@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canChangeEventPublicVisibility, canChangeEventStatus, canDeleteEvent, canEditEventItems, canManageMembers, canChangeEventPm } from './event-items';
+import { eventRoleOf, canChangeEventPublicVisibility, canChangeEventStatus, canDeleteEvent, canEditEventItems, canManageMembers, canChangeEventPm } from './event-items';
 
 describe('행사 권한 (명세 2.2)', () => {
   it('Program 이하 편집은 행사 멤버까지', () => {
@@ -26,5 +26,16 @@ describe('행사 권한 (명세 2.2)', () => {
     expect(canChangeEventPm('member')).toBe(true);
     expect(canChangeEventPm('staff')).toBe(true);
     expect(canChangeEventPm('client')).toBe(false);
+  });
+  it('행사 안 역할은 DB current_event_role과 같다', () => {
+    expect(eventRoleOf('super_admin', null)).toBe('super_admin');
+    expect(eventRoleOf('super_admin', 'member')).toBe('super_admin');
+    expect(eventRoleOf('client', 'pm')).toBe('client');
+    expect(eventRoleOf('staff', 'pm')).toBe('pm');
+    expect(eventRoleOf('staff', 'am')).toBe('am');
+    expect(eventRoleOf('staff', 'design')).toBe('member');
+    expect(eventRoleOf('staff', 'video')).toBe('member');
+    expect(eventRoleOf('staff', null)).toBe('staff');
+    expect(eventRoleOf(undefined, undefined)).toBe('staff');
   });
 });

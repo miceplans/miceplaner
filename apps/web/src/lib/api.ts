@@ -56,9 +56,20 @@ export async function renewRememberedSession(): Promise<void> {
 }
 
 export class ApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  /** 서버가 본문에 준 오류 코드(예: 낙관적 잠금 충돌 VERSION_CONFLICT). */
+  constructor(readonly status: number, message: string, readonly code?: string) {
     super(message);
   }
+}
+
+/** 낙관적 잠금(version) 충돌만 '다른 사람이 먼저 바꿨다'로 본다. 같은 409라도 중복·검증 실패는 서버 문구를 보여 준다. */
+export const isVersionConflict = (error: unknown): boolean => error instanceof ApiError && error.status === 409 && error.code === 'VERSION_CONFLICT';
+
+/** 서버 오류 본문({ message, code })을 ApiError로 바꾼다. 문구가 없으면 상태 코드만 붙인다. */
+export function apiErrorFrom(status: number, detail: { message?: unknown; code?: unknown } | null): ApiError {
+  const code = typeof detail?.code === 'string' ? detail.code : undefined;
+  const message = typeof detail?.message === 'string' && detail.message ? detail.message : `[${status}] 요청에 실패했습니다.`;
+  return new ApiError(status, message, code);
 }
 
 export const STATUS_MESSAGE: Record<number, string> = {
@@ -81,8 +92,7 @@ async function request(path: string, init: RequestInit): Promise<Response> {
     window.location.replace('/login');
   }
   if (!res.ok) {
-    const detail = (await res.json().catch(() => null)) as { message?: unknown } | null;
-    throw new ApiError(res.status, typeof detail?.message === 'string' && detail.message ? detail.message : `[${res.status}] 요청에 실패했습니다.`);
+    throw apiErrorFrom(res.status, (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null);
   }
   return res;
 }

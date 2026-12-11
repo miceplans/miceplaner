@@ -3,13 +3,14 @@
 import { useMemo, useState } from 'react';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { ConfirmDialog, FlowTopbar, PageFrame, Select, ViewTabs, toast, usePersisted, type ViewTab } from '@miceplans/ui';
-import { getToken, ApiError } from '../../lib/api';
+import { getToken, ApiError, isVersionConflict } from '../../lib/api';
 import {
   eventItemsCreate,
   eventItemsList,
   getEventItemsListQueryKey,
   useDirectoryUsers,
   useEventsList,
+  useEventsMembers,
   useGetMe,
   useItemsAssign,
   useItemsRemove,
@@ -49,7 +50,7 @@ const TABS: (ViewTab & { key: TabKey })[] = [
 export function TaskBoard() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('board');
-  const [{ event, sortMode }, setPrefs] = usePersisted(taskBoardPrefsStore);
+  const [{ event: savedEvent, sortMode }, setPrefs] = usePersisted(taskBoardPrefsStore);
   const setEvent = (next: string) => setPrefs((prev) => ({ ...prev, event: next }));
   const setSortMode = (next: SortMode) => setPrefs((prev) => ({ ...prev, sortMode: next }));
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -70,26 +71,44 @@ export function TaskBoard() {
     })),
   });
 
-  /** 내 행사 우선, 같은 그룹 안에서는 최근 행사 순. */
-  const meName = me.data?.name ?? null;
+  // 행사 필터는 행사 id로 저장한다. 예전에 이름으로 저장된 값이나 사라진 행사면 전체로 본다.
+  const event = savedEvent !== ALL && eventList.some((e) => e.id === savedEvent) ? savedEvent : ALL;
+  /** 내 행사(PM·AM, 사용자 id 기준) 우선, 같은 그룹 안에서는 최근 행사 순. */
   const EVENTS: EventOption[] = useMemo(
     () =>
       eventList.map((e) => ({
         id: e.id,
         name: e.name,
         startDate: e.startDate,
-        mine: meName ? [e.pmName, e.amName].some((names) => !!names && names.split(',').map((s) => s.trim()).includes(meName)) : false,
+        mine: e.myRole === 'pm' || e.myRole === 'am',
       })),
-    [eventList, meName],
+    [eventList],
   );
   const SORTED_EVENTS = useMemo(
     () => [...EVENTS].sort((a, b) => Number(b.mine) - Number(a.mine) || b.startDate.localeCompare(a.startDate)),
     [EVENTS],
   );
+  // 할 일을 추가할 수 있는 행사: 내가 멤버인 행사(Super Admin은 전체). 서버도 같은 기준으로 403을 준다.
+  const isSuperAdmin = me.data?.role === 'super_admin';
+  const WRITABLE_EVENTS = useMemo(() => {
+    const member = new Set(eventList.filter((e) => e.myRole !== null).map((e) => e.id));
+    return isSuperAdmin ? SORTED_EVENTS : SORTED_EVENTS.filter((e) => member.has(e.id));
+  }, [SORTED_EVENTS, eventList, isSuperAdmin]);
 
   const userNameById = useMemo(() => new Map((users.data ?? []).map((u) => [u.id, u.name])), [users.data]);
-  const userIdByName = useMemo(() => new Map((users.data ?? []).map((u) => [u.name, u.id])), [users.data]);
-  const assigneeNames = useMemo(() => (users.data ?? []).map((u) => u.name).sort((a, b) => a.localeCompare(b, 'ko')), [users.data]);
+  // 담당자는 행사 멤버만 될 수 있다(명세 3.1, 서버도 409로 거부). 대화상자에서 고른 행사의 멤버만 후보로 보여 주고,
+  // 이름 → id도 그 멤버 안에서 찾는다. 전체 직원 명단으로 찾으면 동명이인이나 멤버가 아닌 사람이 골라진다.
+  const [dialogEventId, setDialogEventId] = useState('');
+  const dialogMembers = useEventsMembers(dialogEventId, { query: { enabled: dialog !== null && dialogEventId !== '' } });
+  const memberIdByName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of dialogMembers.data ?? []) {
+      const name = userNameById.get(m.userId);
+      if (name && !map.has(name)) map.set(name, m.userId);
+    }
+    return map;
+  }, [dialogMembers.data, userNameById]);
+  const assigneeNames = useMemo(() => [...memberIdByName.keys()].sort((a, b) => a.localeCompare(b, 'ko')), [memberIdByName]);
 
   const tasks: Task[] = useMemo(() => {
     const list: Task[] = [];
@@ -147,17 +166,21 @@ export function TaskBoard() {
   const refreshEvent = (eventId: string) =>
     queryClient.invalidateQueries({ queryKey: getEventItemsListQueryKey(eventId) });
   const failToast = (error: unknown, fallback: string) =>
-    toast.error(error instanceof ApiError ? error.message : fallback);
+    toast.error(
+      isVersionConflict(error)
+        ? '다른 사람이 먼저 바꿨습니다. 최신 내용을 불러왔으니 다시 확인해 주세요.'
+        : error instanceof ApiError ? error.message : fallback,
+    );
 
   const boardColumns = useMemo(
-    () => columns.map((c) => ({ ...c, tasks: tasks.filter((t) => t.status === c.id && (event === ALL || t.event === event)) })),
+    () => columns.map((c) => ({ ...c, tasks: tasks.filter((t) => t.status === c.id && (event === ALL || t.eventId === event)) })),
     [columns, tasks, event],
   );
   const visibleTasks = useMemo(
     () =>
       tab === 'mine'
         ? tasks.filter((task) => meId !== null && (task.createdById === meId || task.assigneeId === meId))
-        : tasks.filter((task) => event === ALL || task.event === event),
+        : tasks.filter((task) => event === ALL || task.eventId === event),
     [tasks, tab, meId, event],
   );
   /** 마감일 없는 항목은 어느 방향이든 맨 뒤로. 기본은 현행 순서 유지(안정 정렬). */
@@ -181,12 +204,18 @@ export function TaskBoard() {
 
   /** 할 일은 스케줄(program) 아래에만 둘 수 있다. 같은 이름의 스케줄이 있으면 그 아래에, 없으면 스케줄을 만들어 넣는다. */
   const addTask = async (values: TaskFormValues): Promise<void> => {
-    const ev = eventList.find((e) => e.name === values.event);
+    const ev = eventList.find((e) => e.id === values.event);
     if (!ev) {
       toast.error('행사를 찾을 수 없습니다. 행사를 다시 골라 주세요.');
       return;
     }
     const scheduleTitle = values.schedule.trim() || '일정 미지정';
+    const who = values.who.trim();
+    const assigneeId = who ? memberIdByName.get(who) : null;
+    if (assigneeId === undefined) {
+      toast.error(`[400] '${who}' 님은 이 행사 멤버가 아니라 담당자로 지정할 수 없습니다.`);
+      return;
+    }
     try {
       // 목록을 아직 못 받았거나 앞선 시도에서 스케줄만 만들어졌을 때 같은 스케줄을 또 만들지 않게 최신 목록에서 찾는다.
       const items = await queryClient.fetchQuery({ queryKey: getEventItemsListQueryKey(ev.id), queryFn: () => eventItemsList(ev.id), staleTime: 0 });
@@ -198,7 +227,7 @@ export function TaskBoard() {
       await eventItemsCreate(ev.id, {
         kind: 'task', parentId, title: values.title, description: '', part: null, status: values.status as EventItemDtoStatus,
         startsOn: null, dueOn: values.due, startMinute: null, endMinute: null,
-        assigneeId: values.who.trim() ? (userIdByName.get(values.who.trim()) ?? null) : null,
+        assigneeId,
       });
       // 저장된 뒤에만 닫는다. 실패하면 입력한 내용을 그대로 두고 다시 시도하게 한다.
       setDialog(null);
@@ -209,34 +238,33 @@ export function TaskBoard() {
     }
   };
 
-  const updateTask = (taskId: string, values: TaskFormValues) => {
+  /**
+   * 제목·상태 → 담당자 → 마감일 순서로 하나씩 저장한다. 제목·상태 저장도 version을 올리므로,
+   * 담당자·마감일은 바로 앞 응답의 version으로 보내야 낡은 version 충돌(409)이 나지 않는다.
+   */
+  const updateTask = async (taskId: string, values: TaskFormValues): Promise<void> => {
     const task = tasks.find((t) => t.id === taskId);
     if (!task || task.createdById !== meId) return;
-    const nextAssignee = values.who.trim() ? (userIdByName.get(values.who.trim()) ?? null) : null;
-    const onDone = () => refreshEvent(task.eventId);
-    updateItem.mutate(
-      {
-        id: taskId,
-        data: {
-          title: values.title,
-          status: values.status as EventItemDtoStatus,
-        },
-      },
-      {
-        onSuccess: () => {
-          if (nextAssignee !== task.assigneeId) {
-            assignItem.mutate({ id: taskId, data: { assigneeId: nextAssignee, expectedVersion: task.version } }, { onSuccess: onDone });
-          } else {
-            onDone();
-          }
-        },
-        onError: (error) => failToast(error, '[500] 할 일 수정에 실패했습니다.'),
-      },
-    );
-    if (values.due !== task.due) {
-      rescheduleItem.mutate({ id: taskId, data: { startsOn: null, dueOn: values.due, expectedVersion: task.version } }, { onError: (error) => failToast(error, '[500] 마감일 변경에 실패했습니다.') });
+    const who = values.who.trim();
+    const nextAssignee = who ? (who === task.who ? task.assigneeId : memberIdByName.get(who)) : null;
+    if (nextAssignee === undefined) {
+      toast.error(`[400] '${who}' 님은 이 행사 멤버가 아니라 담당자로 지정할 수 없습니다.`);
+      return;
     }
-    setDialog(null);
+    try {
+      let { version } = await updateItem.mutateAsync({ id: taskId, data: { title: values.title, status: values.status as EventItemDtoStatus } });
+      if (nextAssignee !== task.assigneeId) {
+        ({ version } = await assignItem.mutateAsync({ id: taskId, data: { assigneeId: nextAssignee, expectedVersion: version } }));
+      }
+      if (values.due !== task.due) {
+        await rescheduleItem.mutateAsync({ id: taskId, data: { startsOn: null, dueOn: values.due, expectedVersion: version } });
+      }
+      setDialog(null);
+    } catch (error) {
+      failToast(error, '[500] 할 일 수정에 실패했습니다.');
+    } finally {
+      void refreshEvent(task.eventId);
+    }
   };
 
   /** 담당자 액션: 완료 컬럼으로 이동. */
@@ -336,12 +364,13 @@ export function TaskBoard() {
         <TaskDialog
           mode="add"
           columns={columns}
-          events={SORTED_EVENTS}
+          events={WRITABLE_EVENTS}
           assignees={assigneeNames}
           defaultStatus={dialog.status}
-          defaultEvent={event === ALL ? (SORTED_EVENTS[0]?.name ?? '') : event}
+          defaultEvent={WRITABLE_EVENTS.some((e) => e.id === event) ? event : (WRITABLE_EVENTS[0]?.id ?? '')}
           onCancel={() => setDialog(null)}
           onSubmit={addTask}
+          onEventChange={setDialogEventId}
         />
       ) : null}
       {dialog?.mode === 'edit' && editTarget ? (
@@ -352,15 +381,17 @@ export function TaskBoard() {
           assignees={assigneeNames}
           initial={{
             title: editTarget.task.title,
-            event: editTarget.task.event,
+            event: editTarget.task.eventId,
             schedule: editTarget.task.schedule === '일정 미지정' ? '' : editTarget.task.schedule,
             due: editTarget.task.due,
             who: editTarget.task.who,
             status: editTarget.status,
           }}
-          defaultEvent={editTarget.task.event}
+          defaultEvent={editTarget.task.eventId}
+          eventLabel={editTarget.task.event}
           onCancel={() => setDialog(null)}
           onSubmit={(values) => updateTask(editTarget.task.id, values)}
+          onEventChange={setDialogEventId}
         />
       ) : null}
       {deleting ? (

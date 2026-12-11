@@ -20,10 +20,9 @@ function formatDate(at: string): string {
 
 const fail = (error: unknown, fallback: string) => toast.error(error instanceof ApiError ? error.message : fallback);
 
-/** 내가 PM·AM으로 속한 행사. PM·AM 이름이 ', '로 묶여 오므로 이름으로 걸러낸다. */
-function managedEventsOf(events: EventListItemDto[], meName: string | null): EventListItemDto[] {
-  if (!meName) return [];
-  return events.filter((e) => [e.pmName, e.amName].some((names) => (names ?? '').split(',').map((s) => s.trim()).includes(meName)));
+/** 내가 PM·AM으로 속한 행사. 목록 응답의 내 역할(myRole, 사용자 id 기준)로 거른다. 이름으로 거르면 동명이인이 섞인다. */
+function managedEventsOf(events: EventListItemDto[]): EventListItemDto[] {
+  return events.filter((e) => e.myRole === 'pm' || e.myRole === 'am');
 }
 
 function NoticeItem({ notice, onDismiss, onRemove }: { notice: NoticeDto; onDismiss?: () => void; onRemove?: () => void }) {
@@ -71,8 +70,7 @@ export function NoticeList() {
   const dismissed = items.filter((n) => n.dismissedAt);
 
   const isSuperAdmin = me.data?.role === 'super_admin';
-  const meName = me.data?.name ?? null;
-  const managedEvents = useMemo(() => managedEventsOf(events.data ?? [], meName), [events.data, meName]);
+  const managedEvents = useMemo(() => managedEventsOf(events.data ?? []), [events.data]);
   const writableEvents = isSuperAdmin ? (events.data ?? []) : managedEvents;
   const canWrite = writableEvents.length > 0;
 

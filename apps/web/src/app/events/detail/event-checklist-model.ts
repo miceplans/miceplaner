@@ -25,7 +25,12 @@ export type CheckItem = {
 };
 
 /** 현재 사용자와 담당자로 지정할 수 있는 행사 인력. 목록 컴포넌트가 권한 판정에 쓴다. */
-export type ItemAccess = { me: string; members: string[] };
+/** canEdit: 행사 항목 편집 권한(행사 멤버·Super Admin). 없으면 추가·수정·완료 버튼을 모두 감춘다. */
+export type ItemAccess = { me: string; members: string[]; canEdit?: boolean };
+
+/** 행사 편집 권한과 항목별 규칙(만든 사람 수정·담당자 완료)을 함께 본다. */
+export const mayEditItem = (access: ItemAccess, item: CheckItem): boolean => access.canEdit !== false && canEditItem(item, access.me);
+export const mayToggleItem = (access: ItemAccess, item: CheckItem): boolean => access.canEdit !== false && canToggleItem(item, access.me);
 
 /** 만든 사람 기록이 없는 기존 항목은 제한 없이 수정할 수 있다. */
 export function canEditItem(item: CheckItem, me: string): boolean {

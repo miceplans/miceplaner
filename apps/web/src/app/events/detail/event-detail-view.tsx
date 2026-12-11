@@ -2,14 +2,13 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { dDayLabel } from '@miceplans/domain';
+import { canChangeEventPublicVisibility, canEditEventItems, canManageMembers, dDayLabel, eventRoleOf } from '@miceplans/domain';
 import { Checkbox, SegmentControl, StatusPill, TextTabs, Toggle, toast, type StatusKey } from '@miceplans/ui';
 import { ItemAccessContext } from './event-checklist';
 import { toggleItem, type CheckItem } from './event-checklist-model';
 import type { Invitee, InviteRole } from './invite-dialog';
 import type { Team } from './event-products-model';
 import { PART_FILTERS, type PartFilter } from './event-parts';
-import { CURRENT_USER, getAssignableNames, isEventMember } from './event-members';
 import { getToken, ApiError } from '../../../lib/api';
 import { eventColor } from '../../../lib/event-color';
 import {
@@ -144,10 +143,15 @@ export function EventDetailView() {
   const members = useEventsMembers(eventId, { query: { enabled: eventId !== '' && meId !== null } });
   const myRole = useMemo(() => members.data?.find((m) => m.userId === meId)?.role ?? null, [members.data, meId]);
   const roleResolved = members.isSuccess;
+  // 행사 안 권한 역할. 서버(current_event_role)와 같은 규칙으로 정해 버튼 노출을 서버 판정과 맞춘다.
+  // Super Admin은 멤버가 아니어도 편집·관리할 수 있다. 최종 판정은 서버와 RLS가 다시 한다.
+  const eventRole = eventRoleOf(me.data?.role, myRole);
   const event: EventInfo = useMemo(() => (real ? toEventInfo(real) : EVENTS[eventId] ?? FALLBACK_EVENT), [real, eventId]);
   const [isPublic, setIsPublic] = useState(true);
   // Client 지정·해제는 감사 로그 대상 API를 쓴다. 지정된 Client 계정과 전체 Client 계정 목록으로 선택창을 채운다.
-  const canManageClients = roleResolved ? myRole === 'pm' || myRole === 'am' : event.pm === CURRENT_USER.name || event.am === CURRENT_USER.name;
+  // 멤버 목록을 받기 전(로딩·실패)에는 아무 권한도 주지 않는다. 예전에는 빈 이름의 목업 사용자로 판정해
+  // AM이 없는 행사(am === '')에서 누구에게나 관리 버튼이 잠깐 열렸다.
+  const canManageClients = roleResolved && canChangeEventPublicVisibility(eventRole);
   const clientAccounts = useClientAccountsList({ query: { enabled: getToken() !== null } });
   const assignedClients = useEventsClients(eventId, { query: { enabled: eventId !== '' && canManageClients && getToken() !== null } });
   const assignedClientId = assignedClients.data?.[0] ?? null;
@@ -206,10 +210,9 @@ export function EventDetailView() {
   const tabs = TABS_BY_TEAM[team];
   const [part, setPart] = useState<PartFilter>('전체');
   const [filter, setFilter] = useState<ItemFilter>(DEFAULT_FILTER);
-  // 실데이터에서 멤버십이 확인되면 그 결과를 쓰고, 목업 행사에서는 기존 목업 판정을 쓴다.
-  const isMember = roleResolved ? myRole !== null : isEventMember(event, eventId, CURRENT_USER.name);
+  const isMember = myRole !== null;
   // 서버(can_edit_event_items)와 같은 기준: 행사 멤버 또는 Super Admin.
-  const canEditItems = isMember || me.data?.role === 'super_admin';
+  const canEditItems = roleResolved && canEditEventItems(eventRole);
   // AI 에이전트가 사용자가 보고 있는 탭을 맥락으로 쓰게 한다.
   useEffect(() => {
     setEventTab(tab);
@@ -236,22 +239,34 @@ export function EventDetailView() {
     if (!(visibleTabs as readonly string[]).includes(tab)) setTab(DEFAULT_TAB[team]);
   }, [visibleTabs, tab, team]);
   const users = useDirectoryUsers({ query: { enabled: getToken() !== null, staleTime: 60_000 } });
-  // 업무 담당자 후보: 담당 인력(PM·AM·디자인)과 멤버 API로 확인된 행사 멤버.
-  const assignable = useMemo(() => {
-    const memberNames = (members.data ?? [])
-      .map((m) => (users.data ?? []).find((u) => u.id === m.userId)?.name)
-      .filter((name): name is string => !!name);
-    return [...new Set([...getAssignableNames({ pm: event.pm, am: event.am, design: event.design }, eventId), ...memberNames])];
-  }, [members.data, users.data, event.pm, event.am, event.design, eventId]);
-  const { schedule, setSchedule, products, setProducts, calEvents, setCalEvents, loading: listsLoading } = useEventLists(eventId, assignable);
+  // 업무 담당자 후보는 멤버 API로 확인된 행사 멤버뿐이다. 서버도 담당자를 행사 멤버로만 받는다(명세 3.1).
+  // 행사 정보의 PM·AM 이름은 여러 명이면 'A, B'처럼 합쳐 오므로 후보로 쓰지 않는다.
+  // 멤버 목록을 받기 전에는 후보가 없다.
+  const memberIdByName = useMemo(() => {
+    if (!members.data || !users.data) return null;
+    const nameOf = new Map(users.data.map((u) => [u.id, u.name]));
+    const map = new Map<string, string>();
+    for (const m of members.data) {
+      const name = nameOf.get(m.userId);
+      if (name && !map.has(name)) map.set(name, m.userId);
+    }
+    return map;
+  }, [members.data, users.data]);
+  const assignable = useMemo(() => (memberIdByName ? [...memberIdByName.keys()] : []), [memberIdByName]);
+  const lists = useEventLists(eventId, assignable, memberIdByName);
+  const { schedule, products, setProducts, calEvents, loading: listsLoading } = lists;
+  // 편집 권한이 없으면 화면에서 막는다. 서버도 403으로 막지만, 바로 반영한 뒤 되돌리는 깜빡임과 오류 알림을 없앤다.
+  const denyEdit = () => toast.error('[403] 행사 멤버만 스케줄·할 일을 바꿀 수 있습니다.');
+  const setSchedule: typeof lists.setSchedule = (action) => (canEditItems ? lists.setSchedule(action) : denyEdit());
+  const setCalEvents: typeof lists.setCalEvents = (action) => (canEditItems ? lists.setCalEvents(action) : denyEdit());
   // AI 에이전트가 화면의 스케줄·할 일을 볼 수 있게 한다.
   useEffect(() => {
     setEventItems(schedule);
     return () => setEventItems(undefined);
   }, [schedule]);
   // 담당자·만든 사람 판정은 로그인 사용자 이름으로 한다. 최종 권한은 서버가 사용자 ID로 다시 검사한다.
-  const myName = me.data?.name ?? CURRENT_USER.name;
-  const access = useMemo(() => ({ me: myName, members: assignable }), [myName, assignable]);
+  const myName = me.data?.name ?? '';
+  const access = useMemo(() => ({ me: myName, members: assignable, canEdit: canEditItems }), [myName, assignable, canEditItems]);
   // '할 일' 카드: 스케줄 아래의 할 일·하위 할 일 중 완료되지 않은 것을 마감일 순으로 보여 주고, 체크하면 완료 처리한다.
   // 스케줄 트리는 서버 항목(program → task → subtask)에서 만들어지므로 따로 서버 Task를 합치지 않는다.
   const openTodos = useMemo(() => {
@@ -298,7 +313,8 @@ export function EventDetailView() {
       );
     }
   };
-  const canInvite = roleResolved ? myRole === 'pm' : CURRENT_USER.name === event.pm;
+  // 멤버 초대는 서버와 같이 PM·AM·Super Admin이 한다.
+  const canInvite = roleResolved && canManageMembers(eventRole);
 
   return (
     <div className="flex min-h-full w-full flex-col gap-[20px] bg-surface px-[28px] py-[24px] max-md:px-[16px]">
@@ -362,7 +378,7 @@ export function EventDetailView() {
           {real && (
             <Prop icon="prop-budget" label="예산">
               {/* 행사 멤버만 수정할 수 있고 서버도 같은 기준으로 막는다 (명세 3.2). */}
-              <BudgetCell eventId={real.id} budget={real.budget} canEdit={myRole !== null} />
+              <BudgetCell eventId={real.id} budget={real.budget} canEdit={canEditItems} />
             </Prop>
           )}
         </div>
@@ -390,7 +406,7 @@ export function EventDetailView() {
         {tab === '할 일' && <EventTasks schedules={schedule} onChange={(fn) => setSchedule(fn)} part={part} filter={filter} />}
         </ItemAccessContext.Provider>
         {tab === '행사 정보' && <EventFiles eventId={eventId} canManage={canManageClients} />}
-        {tab === '행사 정보' && <EventDocs eventId={eventId} part={part} canManage={event.pm === CURRENT_USER.name || event.am === CURRENT_USER.name} />}
+        {tab === '행사 정보' && <EventDocs eventId={eventId} part={part} canManage={canManageClients} />}
         {tab === '통계' && <EventStats schedule={schedule} tasks={schedule.flatMap((s) => s.children ?? [])} />}
         {tab === '제작물' && (
           <div className="mt-[24px] flex w-full flex-col gap-[24px]">
@@ -401,7 +417,7 @@ export function EventDetailView() {
         )}
         {tab === '인력' && isMember && (
           <div className="mt-[16px] flex w-full flex-col gap-[12px]">
-            <EventMembers event={event} eventId={eventId} />
+            <EventMembers eventId={eventId} />
           </div>
         )}
       </div>

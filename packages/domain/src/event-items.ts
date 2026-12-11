@@ -24,6 +24,18 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 const ITEM_EDITORS: readonly Role[] = ['super_admin', 'pm', 'am', 'member'];
 const MEMBER_MANAGERS: readonly Role[] = ['super_admin', 'pm', 'am'];
 
+/**
+ * 계정 역할과 행사 멤버 역할로 행사 안의 권한 역할을 정한다. DB의 current_event_role과 같은 규칙이다:
+ * Super Admin·Client는 계정 역할 그대로, 디자인·영상 담당은 일반 멤버, 멤버가 아니면 staff다.
+ * 화면이 버튼을 보일지 정할 때 쓰며, 최종 판정은 서버와 RLS가 다시 한다.
+ */
+export function eventRoleOf(accountRole: string | null | undefined, memberRole: string | null | undefined): Role {
+  if (accountRole === 'super_admin' || accountRole === 'client') return accountRole;
+  if (memberRole === 'design' || memberRole === 'video') return 'member';
+  if (memberRole === 'pm' || memberRole === 'am' || memberRole === 'member') return memberRole;
+  return 'staff';
+}
+
 /** Program 이하 항목과 행사 기본 정보 편집: 행사 멤버(PM·AM 포함)와 Super Admin. Staff는 조회만 한다. */
 export const canEditEventItems = (role: Role): boolean => ITEM_EDITORS.includes(role);
 

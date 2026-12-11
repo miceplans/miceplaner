@@ -7,8 +7,8 @@ import {
   addChild,
   addRoot,
   assignItem,
-  canEditItem,
-  canToggleItem,
+  mayEditItem,
+  mayToggleItem,
   countLeaves,
   removeItem,
   renameItem,
@@ -61,9 +61,10 @@ export function EditableTitle({ title, onSave, className, readOnly = false }: { 
 
 /** 담당자 표시. 수정 권한이 있으면 눌러서 행사 인력 중 담당자를 지정·해제한다. */
 export function AssigneeBadge({ item, onAssign }: { item: CheckItem; onAssign: (assignee: string | undefined) => void }) {
-  const { me, members } = useContext(ItemAccessContext);
+  const access = useContext(ItemAccessContext);
+  const { members } = access;
   const [open, setOpen] = useState(false);
-  const editable = canEditItem(item, me);
+  const editable = mayEditItem(access, item);
   const name = item.assignee ?? item.owner;
   const label = name ? (
     <span className="whitespace-nowrap text-base text-fg-secondary">{name}</span>
@@ -172,8 +173,9 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
   const progress = hasChildren ? countLeaves([item]) : null;
   const state = hasChildren ? (progress!.done === progress!.total ? 'on' : progress!.done > 0 ? 'mixed' : 'off') : item.done ? 'on' : 'off';
   const status = statusOf(item);
-  const { me } = useContext(ItemAccessContext);
-  const editable = canEditItem(item, me);
+  const access = useContext(ItemAccessContext);
+  const { me } = access;
+  const editable = mayEditItem(access, item);
 
   return (
     <li className="list-none">
@@ -188,7 +190,7 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
         >
           <span className={`inline-block transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
         </button>
-        <Checkbox state={state} label={`${item.title} 완료 표시`} disabled={!canToggleItem(item, me)} onClick={() => onChange((items) => toggleItem(items, item.id, me))} />
+        <Checkbox state={state} label={`${item.title} 완료 표시`} disabled={!mayToggleItem(access, item)} onClick={() => onChange((items) => toggleItem(items, item.id, me))} />
         {showStatus && depth === 0 && (
           <span className={`flex w-[40px] shrink-0 items-center gap-[6px] text-sm ${status.tone}`}>
             <img alt="" src={`${A}/${status.dot}.svg`} className="size-[7px]" />
@@ -287,7 +289,7 @@ export function Checklist({
   showStatus?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
-  const { me } = useContext(ItemAccessContext);
+  const { me, canEdit } = useContext(ItemAccessContext);
   const { done, total } = countLeaves(items);
   const pct = total ? Math.round((done / total) * 100) : 0;
 
@@ -313,7 +315,7 @@ export function Checklist({
               onSubmit={(title) => { onChange((list) => addRoot(list, title, me)); setAdding(false); }}
               onCancel={() => setAdding(false)}
             />
-          ) : (
+          ) : canEdit !== false && (
             <button type="button" onClick={() => setAdding(true)} className="flex h-[36px] items-center gap-[10px] text-base text-fg-tertiary hover:text-fg-secondary">
               <img alt="" src={`${A}/plus.svg`} className="size-[14px]" />
               새 {label} 추가
