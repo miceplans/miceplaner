@@ -249,10 +249,10 @@ export function ClientListView() {
                 </button>
                 <div className="flex h-full w-[180px] shrink-0 items-center gap-[8px]">
                   <span className="w-[16px] shrink-0 whitespace-nowrap text-2xs font-semibold text-fg-tertiary">{rank}</span>
-                  <span className="whitespace-nowrap text-base font-semibold text-fg">{c.name}</span>
+                  <span title={c.name} className="truncate text-base font-semibold text-fg">{c.name}</span>
                 </div>
                 <div className="flex w-[100px] shrink-0 flex-col items-start gap-[2px] whitespace-nowrap">
-                  <span className="text-xs font-medium text-fg-secondary">{c.manager}</span>
+                  <span title={c.manager} className="max-w-full truncate text-xs font-medium text-fg-secondary">{c.manager}</span>
                   <span className="text-2xs text-fg-tertiary">{c.phone}</span>
                 </div>
                 {c.eventId ? (
@@ -261,13 +261,13 @@ export function ClientListView() {
                     aria-label={`${c.event} 상세 보기`}
                     className="flex h-full w-[360px] shrink-0 flex-col items-start justify-center gap-[2px] overflow-hidden whitespace-nowrap no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand"
                   >
-                    <span className="text-sm font-medium text-fg">{c.event}</span>
-                    <span className="text-2xs text-fg-tertiary">{c.eventMeta}</span>
+                    <span title={c.event} className="max-w-full truncate text-sm font-medium text-fg">{c.event}</span>
+                    <span title={c.eventMeta} className="max-w-full truncate text-2xs text-fg-tertiary">{c.eventMeta}</span>
                   </a>
                 ) : (
                   <div className="flex h-full w-[360px] shrink-0 flex-col items-start justify-center gap-[2px] overflow-hidden whitespace-nowrap">
-                    <span className="text-sm font-medium text-fg">{c.event}</span>
-                    <span className="text-2xs text-fg-tertiary">{c.eventMeta}</span>
+                    <span title={c.event} className="max-w-full truncate text-sm font-medium text-fg">{c.event}</span>
+                    <span title={c.eventMeta} className="max-w-full truncate text-2xs text-fg-tertiary">{c.eventMeta}</span>
                   </div>
                 )}
                 <div className="flex w-[260px] shrink-0 flex-wrap items-center gap-[4px] py-[8px]">

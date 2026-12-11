@@ -21,12 +21,13 @@ export function ClientSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="rounded-md px-[8px] py-[4px] text-base text-fg hover:bg-surface-subtle"
+        title={value || undefined}
+        className="block max-w-full truncate rounded-md px-[8px] py-[4px] text-base text-fg hover:bg-surface-subtle"
       >
         {value || 'Client 선택'}
       </button>
       {open && (
-        <ul role="listbox" className="absolute left-0 top-full z-20 m-0 mt-[4px] flex max-h-[240px] min-w-[200px] list-none flex-col overflow-auto rounded-xl bg-surface p-[4px] shadow-card">
+        <ul role="listbox" className="absolute left-0 top-full z-20 m-0 mt-[4px] flex max-h-[240px] w-[260px] max-w-[calc(100vw-32px)] list-none flex-col overflow-auto rounded-xl bg-surface p-[4px] shadow-card">
           {value ? (
             <li role="option" aria-selected={false}>
               <button
@@ -43,7 +44,8 @@ export function ClientSelect({
               <button
                 type="button"
                 onClick={() => { onChange(c.id); setOpen(false); }}
-                className={`w-full rounded-md px-[10px] py-[6px] text-left text-base hover:bg-surface-subtle ${c.name === value ? 'font-medium text-brand' : 'text-fg'}`}
+                title={c.companyName || c.name}
+                className={`w-full truncate rounded-md px-[10px] py-[6px] text-left text-base hover:bg-surface-subtle ${c.name === value ? 'font-medium text-brand' : 'text-fg'}`}
               >
                 {c.companyName || c.name}
               </button>

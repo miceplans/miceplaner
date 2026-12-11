@@ -96,18 +96,18 @@ export function ProgressTable({ team, part = '전체', eventId = 'default', rows
             {rows.map((r) => (
               <div key={r.id} className="flex flex-col items-start gap-[10px]">
                 <div className="flex items-center gap-[12px]">
-                  <span className={`${CELL} w-[120px]`}>{r.name}</span>
+                  <span className={`${CELL} w-[120px]`}><span title={r.name} className="truncate">{r.name}</span></span>
                   <span className={`${CELL} w-[70px] text-fg-secondary`}>{r.part}</span>
                   <span className={`${CELL} w-[80px]`}>{r.due}</span>
                   <span className={`${CELL} w-[80px] ${r.doneAt ? '' : 'text-fg-tertiary'}`}>{r.doneAt ?? '—'}</span>
-                  <span className={`${CELL} w-[100px]`}>{r.size}</span>
-                  <span className={`${CELL} w-[85px]`}>{r.qty}</span>
+                  <span className={`${CELL} w-[100px]`}><span title={r.size} className="truncate">{r.size}</span></span>
+                  <span className={`${CELL} w-[85px]`}><span title={r.qty} className="truncate">{r.qty}</span></span>
                   <span className="flex w-[85px] shrink-0"><StatusPill status={r.status} /></span>
-                  <span className={`${CELL} w-[85px]`}>{r.owner}</span>
-                  <span className={`${CELL} w-[84px]`}>{r.material}</span>
-                  <span className={`${CELL} w-[140px]`}>{r.vendor}</span>
-                  <span className={`${CELL} w-[180px]`}>{r.contact}</span>
-                  <span className={`${CELL} w-[120px]`}>{r.note}</span>
+                  <span className={`${CELL} w-[85px]`}><span title={r.owner} className="truncate">{r.owner}</span></span>
+                  <span className={`${CELL} w-[84px]`}><span title={r.material} className="truncate">{r.material}</span></span>
+                  <span className={`${CELL} w-[140px]`}><span title={r.vendor} className="truncate">{r.vendor}</span></span>
+                  <span className={`${CELL} w-[180px]`}><span title={r.contact} className="truncate">{r.contact}</span></span>
+                  <span className={`${CELL} w-[120px]`}><span title={r.note} className="truncate">{r.note}</span></span>
                   {cp.props.map((p) => (
                     <PropCell key={p.id} prop={p} value={cp.getValue(r.id, p.id)} onChange={(v) => cp.setValue(r.id, p.id, v)} />
                   ))}

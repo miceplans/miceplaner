@@ -256,9 +256,9 @@ export function Sidebar({ active, className = '' }: { active: SidebarKey; classN
           {recent.map((r) => {
             const inner = (
               <>
-                <img alt="" src={`${A}/${r.dot}.svg`} className="size-[8px]" />
-                <span className="truncate whitespace-nowrap text-base font-medium text-fg-secondary">{r.name}</span>
-                {r.start && <span className="rounded-sm bg-brand-tint px-[5px] py-px text-2xs font-semibold text-brand">{dDayOf(r.start, r.end)}</span>}
+                <img alt="" src={`${A}/${r.dot}.svg`} className="size-[8px] shrink-0" />
+                <span title={r.name} className="truncate whitespace-nowrap text-base font-medium text-fg-secondary">{r.name}</span>
+                {r.start && <span className="shrink-0 whitespace-nowrap rounded-sm bg-brand-tint px-[5px] py-px text-2xs font-semibold text-brand">{dDayOf(r.start, r.end)}</span>}
               </>
             );
             return r.href ? (

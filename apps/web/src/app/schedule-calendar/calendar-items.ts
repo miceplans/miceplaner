@@ -2,11 +2,11 @@ import type { PersonalTodo } from '@miceplans/ui';
 import type { EventListItemDto } from '../../lib/api/generated/model';
 
 /**
- * 대시보드 캘린더에 스케줄·할 일을 보일 행사: 공개 캘린더에 켰거나 내가 멤버인 행사.
+ * 대시보드 캘린더에 스케줄·할 일을 보일 행사: 공개 캘린더에 켰거나 내가 멤버인 행사. 상태가 '종료'인 행사는 뺀다.
  * memberOnly(내 행사 탭)면 내가 멤버로 지정된 행사만 보인다.
  */
-export function isCalendarScoped(ev: Pick<EventListItemDto, 'publicVisible' | 'isMember'>, memberOnly = false): boolean {
-  return ev.isMember || (!memberOnly && ev.publicVisible);
+export function isCalendarScoped(ev: Pick<EventListItemDto, 'status' | 'publicVisible' | 'isMember'>, memberOnly = false): boolean {
+  return ev.status !== '종료' && (ev.isMember || (!memberOnly && ev.publicVisible));
 }
 
 /** 마감일만 있는 할 일을 그 날 하루짜리 기간으로 바꿔 빗금 막대로 그리게 한다. */

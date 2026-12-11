@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createNotice, dismissNotice, getNotice, listNotices, softDeleteNotice, withContext, type DbContext } from '../src';
+import { createNotice, dismissNotice, getNotice, listNotices, listNotifications, notifyNotice, softDeleteNotice, withContext, type DbContext } from '../src';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const U = { admin: id(9301), pm: id(9302), member: id(9303), outsider: id(9304), client: id(9305) };
@@ -116,6 +116,39 @@ describe('공지 (F-13)', () => {
     await expect(
       withContext(app, as.admin, (db) => db.query(`UPDATE notices SET title = '바꿈' WHERE id = $1`, [notice.id])),
     ).rejects.toMatchObject({ code: '23514' });
+  });
+
+  describe('공지 알림 (F-06)', () => {
+    const post = (who: DbContext, eventId: string | null, title: string) =>
+      withContext(app, who, async (db) => notifyNotice(db, (await createNotice(db, who.userId, eventId, title, '내용')).id));
+    const titles = async (who: DbContext) => (await withContext(app, who, (db) => listNotifications(db))).filter((n) => n.kind === 'notice').map((n) => n.title);
+
+    it('전체 공지는 올린 사람을 뺀 재직 중인 내부 직원 전원에게 간다', async () => {
+      await admin.query(`UPDATE users SET employment_status = 'departed', departed_at = now() WHERE id = $1`, [U.outsider]);
+      // 전체 알림이 같은 DB를 쓰는 다른 테스트의 사용자에게 남지 않도록 트랜잭션을 되돌린다.
+      let recipients: string[] = [];
+      await expect(withContext(app, as.admin, async (db) => {
+        recipients = await notifyNotice(db, (await createNotice(db, U.admin, null, '알림 전체', '내용')).id);
+        throw new Error('rollback');
+      })).rejects.toThrow('rollback');
+      await admin.query(`UPDATE users SET employment_status = 'active', departed_at = NULL WHERE id = $1`, [U.outsider]);
+      expect(recipients).toEqual(expect.arrayContaining([U.pm, U.member]));
+      for (const u of [U.admin, U.outsider, U.client]) expect(recipients).not.toContain(u);
+    });
+
+    it('행사 공지는 행사 멤버와 Super Admin에게만 간다', async () => {
+      const recipients = await post(as.pm, EVENT, '알림 행사');
+      expect(recipients).toEqual(expect.arrayContaining([U.admin, U.member]));
+      for (const u of [U.pm, U.outsider, U.client]) expect(recipients).not.toContain(u);
+      expect(await titles(as.member)).toContain('[공지] 공지 행사 · 알림 행사');
+      expect(await titles(as.outsider)).not.toContain('[공지] 공지 행사 · 알림 행사');
+    });
+
+    it('작성자가 아니거나 나중에 다시 부르면 거부된다', async () => {
+      const notice = await withContext(app, as.admin, (db) => createNotice(db, U.admin, null, '재발송', 'x'));
+      await expect(withContext(app, as.admin, (db) => notifyNotice(db, notice.id))).rejects.toMatchObject({ code: '42501' });
+      await expect(withContext(app, as.member, (db) => notifyNotice(db, notice.id))).rejects.toMatchObject({ code: '42501' });
+    });
   });
 
   it('공지 생성·삭제는 감사 로그에 남는다', async () => {

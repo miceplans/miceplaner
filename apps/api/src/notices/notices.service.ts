@@ -1,6 +1,6 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { noticeDto, type CreateNoticeBody } from '@miceplans/contracts';
-import { createNotice, dismissNotice, eventRole, getEvent, getNotice, listNotices, softDeleteNotice, withContext } from '@miceplans/db';
+import { createNotice, dismissNotice, eventRole, getEvent, getNotice, listNotices, notifyNotice, softDeleteNotice, withContext } from '@miceplans/db';
 import type { Pool, PoolClient } from '@miceplans/db';
 import { canCreateEventNotice, canCreateGlobalNotice, canDeleteNotice } from '@miceplans/domain';
 import { AuthUser, requireInternal } from '../common/auth';
@@ -27,10 +27,10 @@ export class NoticesService {
     return rows.map((r) => noticeDto.parse(r));
   }
 
-  /** 전체 공지는 Super Admin만, 행사 공지는 그 행사의 PM·AM(과 Super Admin)이 올린다. */
+  /** 전체 공지는 Super Admin만, 행사 공지는 그 행사의 PM·AM(과 Super Admin)이 올린다. 받는 사람마다 알림을 만든다. */
   async create(user: AuthUser, body: CreateNoticeBody) {
     requireInternal(user);
-    const row = await this.run(user, async (db) => {
+    const { row, recipientIds } = await this.run(user, async (db) => {
       if (body.eventId) {
         assertFound(await getEvent(db, body.eventId), '행사');
         if (!canCreateEventNotice(await eventRole(db, body.eventId))) {
@@ -39,9 +39,11 @@ export class NoticesService {
       } else if (!canCreateGlobalNotice(user.role)) {
         throw new ForbiddenException('[403] 전체 공지는 Super Admin만 올릴 수 있습니다.');
       }
-      return createNotice(db, user.userId, body.eventId ?? null, body.title, body.body);
+      const row = await createNotice(db, user.userId, body.eventId ?? null, body.title, body.body);
+      return { row, recipientIds: await notifyNotice(db, row.id) };
     });
     this.rt.noticeChanged(row.eventId);
+    for (const userId of recipientIds) this.rt.notification(userId);
     return noticeDto.parse(row);
   }
 

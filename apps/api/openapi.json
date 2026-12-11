@@ -4541,7 +4541,8 @@
               "due_soon",
               "member_changed",
               "pm_transferred",
-              "client_application"
+              "client_application",
+              "notice"
             ]
           },
           "title": {

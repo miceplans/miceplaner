@@ -258,8 +258,8 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
                     )
                   ) : (
                     <span key={f} className={`${CELL} ${WIDTHS[fi]} ${fi === 0 ? 'justify-between pr-[14px]' : ''}`}>
-                      {r[f]}
-                      {fi === 0 && <img alt="" src={`${A}/role-chevron.svg`} className="size-[14px]" />}
+                      <span title={r[f]} className="truncate">{r[f]}</span>
+                      {fi === 0 && <img alt="" src={`${A}/role-chevron.svg`} className="size-[14px] shrink-0" />}
                     </span>
                   );
                   // 머리글 순서(품명 · 파트 · 마감일 · 사이즈 …)에 맞춰 품명 뒤에 파트·마감일을 둔다.

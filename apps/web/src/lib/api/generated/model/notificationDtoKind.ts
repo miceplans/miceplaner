@@ -16,4 +16,5 @@ export const NotificationDtoKind = {
   member_changed: 'member_changed',
   pm_transferred: 'pm_transferred',
   client_application: 'client_application',
+  notice: 'notice',
 } as const;

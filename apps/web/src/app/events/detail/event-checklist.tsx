@@ -31,9 +31,9 @@ export function EditableTitle({ title, onSave, className, readOnly = false }: { 
   const [value, setValue] = useState(title);
 
   if (!editing) {
-    if (readOnly) return <span className={className}>{title}</span>;
+    if (readOnly) return <span title={title} className={className}>{title}</span>;
     return (
-      <span title="더블클릭하여 수정" onDoubleClick={() => { setValue(title); setEditing(true); }} className={className}>
+      <span title={`${title} (더블클릭하여 수정)`} onDoubleClick={() => { setValue(title); setEditing(true); }} className={className}>
         {title}
       </span>
     );
@@ -87,7 +87,8 @@ export function AssigneeBadge({ item, onAssign }: { item: CheckItem; onAssign: (
               <button
                 type="button"
                 onClick={() => { onAssign(m); setOpen(false); }}
-                className={`w-full rounded-md px-[8px] py-[5px] text-left text-base hover:bg-surface-subtle ${m === name ? 'font-medium text-brand' : 'text-fg'}`}
+                title={m}
+                className={`w-full truncate rounded-md px-[8px] py-[5px] text-left text-base hover:bg-surface-subtle ${m === name ? 'font-medium text-brand' : 'text-fg'}`}
               >
                 {m}
               </button>
@@ -246,7 +247,7 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
           type="button"
           aria-label={`${item.title} 하위 항목 추가`}
           onClick={() => { setOpen(true); setAdding(true); }}
-          className="flex h-[22px] items-center rounded-md px-[6px] text-xs text-fg-tertiary opacity-0 hover:bg-surface-chip focus-visible:opacity-100 group-hover:opacity-100"
+          className="flex h-[22px] shrink-0 items-center whitespace-nowrap rounded-md px-[6px] text-xs text-fg-tertiary opacity-0 hover:bg-surface-chip focus-visible:opacity-100 group-hover:opacity-100"
         >
           + 하위
         </button>}
@@ -254,7 +255,7 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
           type="button"
           aria-label={`${item.title} 삭제`}
           onClick={() => setConfirming(true)}
-          className="flex size-[22px] items-center justify-center rounded-md text-fg-tertiary opacity-0 hover:bg-surface-chip focus-visible:opacity-100 group-hover:opacity-100"
+          className="flex size-[22px] shrink-0 items-center justify-center rounded-md text-fg-tertiary opacity-0 hover:bg-surface-chip focus-visible:opacity-100 group-hover:opacity-100"
         >
           ×
         </button>}

@@ -35,9 +35,9 @@ export function EventTasks({
         return (
           <section key={schedule.id} className="flex flex-col">
             <header className="flex h-[36px] items-center gap-[10px] px-[2px]">
-              <img alt="" src={`/assets/event-detail/${status.dot}.svg`} className="size-[7px]" />
-              <h3 className="m-0 text-md font-semibold whitespace-nowrap text-fg">
-                <EditableTitle readOnly={!mayEditItem(access, schedule)} title={schedule.title} onSave={(title) => onChange((list) => renameItem(list, schedule.id, title, me))} />
+              <img alt="" src={`/assets/event-detail/${status.dot}.svg`} className="size-[7px] shrink-0" />
+              <h3 className="m-0 flex min-w-0 text-md font-semibold text-fg">
+                <EditableTitle className="truncate" readOnly={!mayEditItem(access, schedule)} title={schedule.title} onSave={(title) => onChange((list) => renameItem(list, schedule.id, title, me))} />
               </h3>
               <span className={`text-xs whitespace-nowrap ${status.tone}`}>{status.text}</span>
               {schedule.part && (
