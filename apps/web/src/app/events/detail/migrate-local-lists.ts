@@ -7,9 +7,12 @@ import { baseMonday, blockBody, diffTrees, isUuid, newId, productBody, withUuidI
 const keyOf = (eventId: string) => `miceplans.event-lists.${eventId}`;
 type Saved = { schedule?: CheckItem[]; products?: RequestRow[]; calEvents?: CalBlock[] };
 
-/** 이미 서버에 있는 id(409)는 앞선 시도에서 옮겨진 것이므로 성공으로 본다. */
+/**
+ * 이미 서버에 있는 id(기본 키 중복 409)는 앞선 시도에서 옮겨진 것이므로 성공으로 본다.
+ * 담당자 검증 등 다른 409는 실패로 남겨, 항목이 말없이 빠지지 않게 한다.
+ */
 const ignoreDuplicate = (error: unknown) => {
-  if (error instanceof ApiError && error.status === 409) return;
+  if (error instanceof ApiError && error.status === 409 && error.message.includes('event_items_pkey')) return;
   throw error;
 };
 
@@ -17,7 +20,7 @@ const ignoreDuplicate = (error: unknown) => {
  * 예전에 이 브라우저에만 저장하던 행사 상세 목록을 서버로 한 번 옮긴다.
  * 먼저 id를 uuid로 바꿔 저장해 두므로 도중에 실패해도 다시 시도할 때 중복이 생기지 않는다. 모두 옮기면 저장값을 지운다.
  */
-export async function migrateLocalEventLists(eventId: string, idByName: Map<string, string>): Promise<'none' | 'moved' | 'failed'> {
+export async function migrateLocalEventLists(eventId: string, idByName: ReadonlyMap<string, string>): Promise<'none' | 'moved' | 'failed'> {
   let saved: Saved;
   try {
     const raw = window.localStorage.getItem(keyOf(eventId));

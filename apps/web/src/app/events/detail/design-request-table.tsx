@@ -136,11 +136,11 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
       toast.error(error instanceof Error ? error.message : `${kind} 파일을 읽지 못했습니다.`);
     }
   };
-  const exportPpt = () => { void exportProductsPptx(eventName, visible, { period: eventPeriod, place: eventPlace, pm: eventPm, org: eventOrg }).catch((error) => toast.error(error instanceof Error ? error.message : 'PPT 파일을 만들지 못했습니다.')); };
+  const exportPpt = () => { void exportProductsPptx(eventName, visible, { period: eventPeriod, place: eventPlace, pm: eventPm, org: eventOrg }).then(() => toast.info('파일을 다운로드했습니다.')).catch((error) => toast.error(error instanceof Error ? error.message : 'PPT 파일을 만들지 못했습니다.')); };
   const fileActions = [
-    { icon: 'download', label: 'Excel 다운로드', action: () => exportProductsXlsx(eventName, visible) },
+    { icon: 'download', label: 'Excel 다운로드', action: () => { exportProductsXlsx(eventName, visible); toast.info('파일을 다운로드했습니다.'); } },
     { icon: 'download', label: 'PPT 다운로드', action: exportPpt },
-    { icon: 'download', label: 'CSV 다운로드', action: () => downloadDesignRequests(eventName, visible) },
+    { icon: 'download', label: 'CSV 다운로드', action: () => { downloadDesignRequests(eventName, visible); toast.info('파일을 다운로드했습니다.'); } },
     ...(canEdit ? [
       { icon: 'ios-share', label: '임시 저장', action: () => { try { saveProductDraft(eventId, rows); toast.info('이 브라우저에 임시 저장했습니다.'); } catch { toast.error('임시 저장에 실패했습니다.'); } } },
       { icon: 'ios-share', label: '임시 불러오기', action: () => { try { const saved = loadProductDraft(eventId); if (!saved) { toast.error('저장된 임시 항목이 없습니다.'); return; } replaceWith(saved.map((row) => ({ ...row, id: crypto.randomUUID() })), '임시 저장'); } catch { toast.error('임시 저장 파일을 읽지 못했습니다.'); } } },

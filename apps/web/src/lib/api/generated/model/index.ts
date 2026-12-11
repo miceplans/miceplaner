@@ -53,6 +53,7 @@ export * from './eventItemsListParams';
 export * from './eventItemsListPart';
 export * from './eventItemsListStatus';
 export * from './eventListItemDto';
+export * from './eventListItemDtoMyRole';
 export * from './eventListItemDtoStatus';
 export * from './eventMemberDto';
 export * from './eventMemberDtoRole';

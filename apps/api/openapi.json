@@ -2495,7 +2495,7 @@
             }
           }
         },
-        "summary": "낮은 사용자 목록 (멤버 초대·담당자 지정용)",
+        "summary": "내부 직원 목록 (멤버 초대·담당자 지정용, Client 계정 제외)",
         "tags": [
           "directory"
         ]
@@ -3872,6 +3872,17 @@
           },
           "isMember": {
             "type": "boolean"
+          },
+          "myRole": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "pm",
+              "am",
+              "design",
+              "video",
+              "member"
+            ]
           }
         },
         "required": [
@@ -3894,7 +3905,8 @@
           "amName",
           "designName",
           "videoName",
-          "isMember"
+          "isMember",
+          "myRole"
         ],
         "additionalProperties": false
       },

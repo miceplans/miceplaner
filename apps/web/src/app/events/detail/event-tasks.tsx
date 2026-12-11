@@ -3,7 +3,7 @@
 import { useContext } from 'react';
 
 import { AssigneeBadge, Checklist, EditableTitle, ItemAccessContext } from './event-checklist';
-import { assignItem, canEditItem, renameItem, type CheckItem } from './event-checklist-model';
+import { assignItem, mayEditItem, renameItem, type CheckItem } from './event-checklist-model';
 import { matchPart, type PartFilter } from './event-parts';
 import { DEFAULT_FILTER, applyFilter, isFilterActive, type ItemFilter } from './event-filter';
 import { statusOf } from './event-schedule-list';
@@ -24,7 +24,8 @@ export function EventTasks({
   part?: PartFilter;
   filter?: ItemFilter;
 }) {
-  const { me } = useContext(ItemAccessContext);
+  const access = useContext(ItemAccessContext);
+  const { me } = access;
   const visible = applyFilter(matchPart(schedules, part), filter, me);
 
   return (
@@ -36,7 +37,7 @@ export function EventTasks({
             <header className="flex h-[36px] items-center gap-[10px] px-[2px]">
               <img alt="" src={`/assets/event-detail/${status.dot}.svg`} className="size-[7px]" />
               <h3 className="m-0 text-md font-semibold whitespace-nowrap text-fg">
-                <EditableTitle readOnly={!canEditItem(schedule, me)} title={schedule.title} onSave={(title) => onChange((list) => renameItem(list, schedule.id, title, me))} />
+                <EditableTitle readOnly={!mayEditItem(access, schedule)} title={schedule.title} onSave={(title) => onChange((list) => renameItem(list, schedule.id, title, me))} />
               </h3>
               <span className={`text-xs whitespace-nowrap ${status.tone}`}>{status.text}</span>
               {schedule.part && (

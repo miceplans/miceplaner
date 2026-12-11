@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ALL, type EventOption } from './task-board-model';
 
+/** value는 행사 id(또는 ALL)다. 이름이 같은 행사가 있어도 구분되게 id로 고른다. */
 export function EventSelect({ value, onChange, events }: { value: string; onChange: (v: string) => void; events: EventOption[] }) {
   const [open, setOpen] = useState(false);
   const pick = (v: string) => {
@@ -19,7 +20,7 @@ export function EventSelect({ value, onChange, events }: { value: string; onChan
         onClick={() => setOpen((o) => !o)}
         className="flex h-[32px] items-center gap-[6px] rounded-sm border border-solid border-border px-[10px] text-base font-semibold whitespace-nowrap text-fg"
       >
-        {value}
+        {events.find((e) => e.id === value)?.name ?? ALL}
         <span aria-hidden className="text-2xs text-fg-secondary">▾</span>
       </button>
       {open ? (
@@ -33,7 +34,7 @@ export function EventSelect({ value, onChange, events }: { value: string; onChan
             </li>
             {events.map((e, i) => (
               <li key={e.id} className={i > 0 && events[i - 1]!.mine !== e.mine ? 'mt-[4px] border-t border-solid border-border pt-[4px]' : ''}>
-                <button type="button" role="option" aria-selected={value === e.name} onClick={() => pick(e.name)} className={`${item} ${value === e.name ? 'text-brand' : 'text-fg'}`}>
+                <button type="button" role="option" aria-selected={value === e.id} onClick={() => pick(e.id)} className={`${item} ${value === e.id ? 'text-brand' : 'text-fg'}`}>
                   <span className="min-w-0 flex-1 truncate">{e.name}</span>
                   {e.mine ? <span className="rounded-xs bg-brand-tint px-[6px] text-2xs text-brand">내 행사</span> : null}
                   <span className="text-2xs text-fg-secondary">{e.startDate.slice(2, 7).replace('-', '.')}</span>

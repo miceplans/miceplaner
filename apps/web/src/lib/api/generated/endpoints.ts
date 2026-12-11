@@ -6337,7 +6337,7 @@ export const getDirectoryUsersUrl = () => {
 }
 
 /**
- * @summary 낮은 사용자 목록 (멤버 초대·담당자 지정용)
+ * @summary 내부 직원 목록 (멤버 초대·담당자 지정용, Client 계정 제외)
  */
 export const directoryUsers = async ( options?: Parameters<typeof http>[1]): Promise<UserDto[]> => {
 
@@ -6383,7 +6383,7 @@ export type DirectoryUsersQueryResult = NonNullable<Awaited<ReturnType<typeof di
 export type DirectoryUsersQueryError = unknown
 
 
-/** @summary 낮은 사용자 목록 (멤버 초대·담당자 지정용) */
+/** @summary 내부 직원 목록 (멤버 초대·담당자 지정용, Client 계정 제외) */
 export function useDirectoryUsers<TData = Awaited<ReturnType<typeof directoryUsers>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof directoryUsers>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -6394,7 +6394,7 @@ export function useDirectoryUsers<TData = Awaited<ReturnType<typeof directoryUse
       >, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 낮은 사용자 목록 (멤버 초대·담당자 지정용) */
+/** @summary 내부 직원 목록 (멤버 초대·담당자 지정용, Client 계정 제외) */
 export function useDirectoryUsers<TData = Awaited<ReturnType<typeof directoryUsers>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof directoryUsers>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -6405,12 +6405,12 @@ export function useDirectoryUsers<TData = Awaited<ReturnType<typeof directoryUse
       >, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 낮은 사용자 목록 (멤버 초대·담당자 지정용) */
+/** @summary 내부 직원 목록 (멤버 초대·담당자 지정용, Client 계정 제외) */
 export function useDirectoryUsers<TData = Awaited<ReturnType<typeof directoryUsers>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof directoryUsers>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 낮은 사용자 목록 (멤버 초대·담당자 지정용) */
+/** @summary 내부 직원 목록 (멤버 초대·담당자 지정용, Client 계정 제외) */
 export function useDirectoryUsers<TData = Awaited<ReturnType<typeof directoryUsers>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof directoryUsers>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient

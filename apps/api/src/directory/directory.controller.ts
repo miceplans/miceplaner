@@ -14,7 +14,7 @@ export class DirectoryController {
   constructor(@Inject(DirectoryService) private readonly directory: DirectoryService) {}
 
   @Get('users')
-  @ApiOperation({ summary: '낮은 사용자 목록 (멤버 초대·담당자 지정용)' })
+  @ApiOperation({ summary: '내부 직원 목록 (멤버 초대·담당자 지정용, Client 계정 제외)' })
   @Returns('UserDto', { array: true })
   users(@Auth() user: AuthUser) {
     return this.directory.users(user);

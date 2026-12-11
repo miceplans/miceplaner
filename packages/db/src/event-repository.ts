@@ -8,6 +8,8 @@ export type EventRow = {
   clientName: string; pmName: string | null; amName: string | null; designName: string | null; videoName: string | null;
   /** 요청한 사용자가 이 행사의 멤버(역할 무관)인지 */
   isMember: boolean;
+  /** 요청한 사용자의 행사 멤버 역할. 멤버가 아니면 null이다. 화면이 이름 대신 id 기준으로 '내 행사'를 판정할 때 쓴다. */
+  myRole: EventMemberRole | null;
 };
 
 const COLUMNS = `id, client_id AS "clientId", name, to_char(start_date, 'YYYY-MM-DD') AS "startDate", to_char(end_date, 'YYYY-MM-DD') AS "endDate",
@@ -22,7 +24,8 @@ const SELECT_COLUMNS = `e.id, e.client_id AS "clientId", e.name, to_char(e.start
   (SELECT string_agg(u.name, ', ' ORDER BY u.name) FROM event_members m JOIN users u ON u.id = m.user_id WHERE m.event_id = e.id AND m.role = 'am') AS "amName",
   (SELECT string_agg(u.name, ', ' ORDER BY u.name) FROM event_members m JOIN users u ON u.id = m.user_id WHERE m.event_id = e.id AND m.role = 'design') AS "designName",
   (SELECT string_agg(u.name, ', ' ORDER BY u.name) FROM event_members m JOIN users u ON u.id = m.user_id WHERE m.event_id = e.id AND m.role = 'video') AS "videoName",
-  EXISTS (SELECT 1 FROM event_members m WHERE m.event_id = e.id AND m.user_id = app_user_id()) AS "isMember"`;
+  EXISTS (SELECT 1 FROM event_members m WHERE m.event_id = e.id AND m.user_id = app_user_id()) AS "isMember",
+  (SELECT m.role FROM event_members m WHERE m.event_id = e.id AND m.user_id = app_user_id()) AS "myRole"`;
 
 const FROM = `FROM events e LEFT JOIN clients c ON c.id = e.client_id`;
 
@@ -201,9 +204,12 @@ export type UserRow = { id: string; name: string; email: string; jobTitle: strin
 
 const USER_COLUMNS = `id, name, email, job_title AS "jobTitle", phone_number AS "phoneNumber", birthday, to_char(hire_date, 'YYYY-MM-DD') AS "hireDate", role, annual_leave_days::float8 AS "annualLeaveDays", employment_status AS "employmentStatus", ${isoTs('joined_at', 'joinedAt')}, to_char(departed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "departedAt"`;
 
-/** 낮은 권한 주체는 RLS가 걸러낸다. 목록은 낮은 권한만 볼 수 있다. */
+/**
+ * 재직 중인 내부 직원 목록(멤버 초대·담당자 지정·휴가 대체자 등). Client 계정은 넣지 않는다:
+ * 담당자 후보에 섞이면 이름이 같은 Client가 골라져 '담당자는 행사 멤버여야 한다'(409)로 거부된다. Client는 listClientAccounts로 본다.
+ */
 export async function listUsers(client: PoolClient): Promise<UserRow[]> {
-  const { rows } = await client.query<UserRow>(`SELECT ${USER_COLUMNS} FROM users WHERE employment_status = 'active' ORDER BY name`);
+  const { rows } = await client.query<UserRow>(`SELECT ${USER_COLUMNS} FROM users WHERE employment_status = 'active' AND role <> 'client' ORDER BY name`);
   return rows;
 }
 

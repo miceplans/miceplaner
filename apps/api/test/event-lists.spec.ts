@@ -66,6 +66,32 @@ describe('행사 상세 목록 API (F-04)', () => {
     expect(patched.body).toMatchObject({ startMinute: 540, endMinute: 600 });
   });
 
+  it('409는 원인을 구분한다: 비멤버 담당자는 서버 문구, 낡은 version은 VERSION_CONFLICT 코드', async () => {
+    const res = await api().post(`/events/${EVENT}/items`).set(as('member'))
+      .send({ id: id(9133), kind: 'program', title: '비멤버 담당', assigneeId: U.staff }).expect(409);
+    expect(res.body).toMatchObject({ message: '담당자는 행사 멤버여야 한다' });
+    expect(res.body.code).toBeUndefined();
+    await api().post(`/events/${EVENT}/items`).set(as('member')).send({ id: id(9134), kind: 'program', title: '버전' }).expect(201);
+    await api().patch(`/items/${id(9134)}`).set(as('member')).send({ title: '버전 2' }).expect(200);
+    const stale = await api().patch(`/items/${id(9134)}/assignee`).set(as('member')).send({ assigneeId: U.member, expectedVersion: 1 });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({ code: 'VERSION_CONFLICT', currentVersion: 2 });
+  });
+
+  it('행사 목록은 요청자의 행사 역할(myRole)을 준다: 멤버는 역할, 멤버가 아니면 null', async () => {
+    const mine = (await api().get('/events').set(as('member')).expect(200)).body as { id: string; myRole: string | null }[];
+    expect(mine.find((e) => e.id === EVENT)?.myRole).toBe('member');
+    const others = (await api().get('/events').set(as('staff')).expect(200)).body as { id: string; myRole: string | null }[];
+    expect(others.find((e) => e.id === EVENT)?.myRole).toBeNull();
+  });
+
+  it('담당자 지정용 사용자 목록에는 Client 계정이 없다', async () => {
+    const res = await api().get('/users').set(as('member')).expect(200);
+    const ids = (res.body as { id: string }[]).map((u) => u.id);
+    expect(ids).toContain(U.member);
+    expect(ids).not.toContain(U.client);
+  });
+
   it('제작물은 행사 멤버만 저장·삭제하고, 내부 직원은 보며 Client는 403이다', async () => {
     const pid = id(9141);
     await api().put(`/events/${EVENT}/products/${pid}`).set(as('member')).send(product).expect(200);

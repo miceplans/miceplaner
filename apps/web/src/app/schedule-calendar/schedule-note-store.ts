@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import type { SidePeekContent, SidePeekStore } from '@miceplans/ui';
-import { ApiError } from '../../lib/api';
+import { isVersionConflict } from '../../lib/api';
 import { scheduleNotesGet, scheduleNotesSave } from '../../lib/api/generated/endpoints';
 
 /**
@@ -21,7 +21,8 @@ export function useScheduleNoteStore(eventId: string | null = null): SidePeekSto
           const note = await scheduleNotesSave({ key, eventId, baseVersion, patch });
           return { conflict: false, version: note.version };
         } catch (error) {
-          if (error instanceof ApiError && error.status === 409) return { conflict: true };
+          // version 충돌만 다시 불러와 병합한다. '다른 행사에 연결된 일정' 같은 409는 서버 문구로 알린다.
+          if (isVersionConflict(error)) return { conflict: true };
           throw error;
         }
       },

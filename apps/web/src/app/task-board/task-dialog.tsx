@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Dialog, DatePicker, Input, Select } from '@miceplans/ui';
 import type { Column, EventOption, TaskFormValues } from './task-board-model';
 
@@ -14,6 +14,8 @@ export function TaskDialog({
   defaultEvent,
   onCancel,
   onSubmit,
+  onEventChange,
+  eventLabel,
 }: {
   mode: 'add' | 'edit';
   columns: Column[];
@@ -24,6 +26,10 @@ export function TaskDialog({
   defaultEvent: string;
   onCancel: () => void;
   onSubmit: (values: TaskFormValues) => void | Promise<void>;
+  /** 고른 행사가 바뀌면 알린다. 담당자 후보는 그 행사의 멤버다. */
+  onEventChange?: (eventId: string) => void;
+  /** 고를 수 있는 목록에 없는 행사(수정 중인 할 일의 행사)의 이름. */
+  eventLabel?: string;
 }) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [event, setEvent] = useState(initial?.event ?? defaultEvent);
@@ -31,6 +37,9 @@ export function TaskDialog({
   const [due, setDue] = useState(initial?.due ?? '');
   const [who, setWho] = useState(initial?.who ?? '');
   const [status, setStatus] = useState(initial?.status ?? defaultStatus);
+  useEffect(() => {
+    onEventChange?.(event);
+  }, [event, onEventChange]);
   const label = 'flex flex-col gap-[4px] text-sm text-fg-secondary';
   const [saving, setSaving] = useState(false);
   const canSubmit = !!title.trim() && !!event && !saving;
@@ -75,10 +84,11 @@ export function TaskDialog({
           </label>
           <label className={`${label} flex-1`}>
             행사
-            <Select value={event} onChange={(e) => setEvent(e.target.value)} className="w-full">
-              {!events.some((e) => e.name === event) && event ? <option value={event}>{event}</option> : null}
+            {/* 수정할 때는 행사를 옮기지 않는다(서버도 행사 이동을 받지 않는다). */}
+            <Select value={event} onChange={(e) => setEvent(e.target.value)} disabled={mode === 'edit'} className="w-full">
+              {!events.some((e) => e.id === event) && event ? <option value={event}>{eventLabel ?? event}</option> : null}
               {events.map((e) => (
-                <option key={e.id} value={e.name}>{e.name}</option>
+                <option key={e.id} value={e.id}>{e.name}</option>
               ))}
             </Select>
           </label>

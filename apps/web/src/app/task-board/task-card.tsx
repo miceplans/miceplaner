@@ -10,6 +10,7 @@ export function TaskCard({
   strike,
   canEdit,
   canComplete,
+  onOpen,
   onEdit,
   onComplete,
   onDelete,
@@ -19,26 +20,29 @@ export function TaskCard({
   strike?: boolean;
   canEdit: boolean;
   canComplete: boolean;
+  /** 카드를 누르면 상세를 연다. */
+  onOpen: () => void;
   onEdit: () => void;
   onComplete: () => void;
   onDelete: () => void;
 }) {
   return (
     <article
-      onDoubleClick={canEdit ? onEdit : undefined}
-      className={`flex w-full shrink-0 flex-col items-start gap-[8px] rounded-md bg-surface p-[12px] ${canEdit ? 'cursor-pointer' : ''}`}
+      onClick={onOpen}
+      className="flex w-full shrink-0 cursor-pointer flex-col items-start gap-[8px] rounded-md bg-surface p-[12px]"
     >
-      <div className="flex items-start gap-[6px]">
-        <span className="flex h-[20px] items-center justify-center rounded-xs bg-brand-tint px-[7px] text-2xs font-medium whitespace-nowrap text-brand">
+      <div className="flex w-full items-start gap-[6px]">
+        <span title={task.event} className="h-[20px] truncate rounded-xs bg-brand-tint px-[7px] text-2xs font-medium leading-[20px] text-brand">
           {task.event}
         </span>
-        <span className="flex h-[20px] items-center justify-center rounded-xs bg-surface-chip px-[7px] text-2xs whitespace-nowrap text-fg-secondary">
+        <span title={task.schedule} className="h-[20px] truncate rounded-xs bg-surface-chip px-[7px] text-2xs leading-[20px] text-fg-secondary">
           {task.schedule}
         </span>
       </div>
-      <p className={`min-w-full text-base font-medium leading-[1.35] ${dim ? 'text-fg-secondary' : 'text-fg'} ${strike ? 'line-through' : ''}`}>
-        {task.title}
-      </p>
+      {/* 키보드로도 열 수 있게 제목은 버튼이다. 클릭은 카드(article)가 받는다. */}
+      <button type="button" aria-haspopup="dialog" className={`w-full text-left text-base font-medium leading-[1.35] ${dim ? 'text-fg-secondary' : 'text-fg'} ${strike ? 'line-through' : ''}`}>
+        <span title={task.title} className="line-clamp-2 [overflow-wrap:anywhere]">{task.title}</span>
+      </button>
       <div className="flex w-full items-center gap-[6px]">
         {task.due ? (
           <>
@@ -55,7 +59,7 @@ export function TaskCard({
         </span>
       </div>
       {canEdit || canComplete ? (
-        <div className="flex w-full items-center gap-[6px] border-t border-solid border-border pt-[6px]">
+        <div onClick={(e) => e.stopPropagation()} className="flex w-full cursor-default items-center gap-[6px] border-t border-solid border-border pt-[6px]">
           {canComplete ? (
             <button
               type="button"

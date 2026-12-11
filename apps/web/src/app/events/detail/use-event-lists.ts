@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@miceplans/ui';
-import { ApiError, getToken } from '../../../lib/api';
+import { ApiError, getToken, isVersionConflict } from '../../../lib/api';
 import {
   eventItemsCreate,
   eventListsRemoveBlock,
@@ -34,15 +34,23 @@ import { migrateLocalEventLists } from './migrate-local-lists';
 /** 입력·드래그 중에는 마지막 값만 저장하도록 행 단위로 잠시 기다린다. */
 const ROW_SAVE_DELAY = 500;
 
-const errorText = (error: unknown, fallback: string) =>
-  error instanceof ApiError ? (error.status === 409 ? '다른 사람이 먼저 바꿨습니다. 최신 내용으로 다시 불러옵니다.' : error.message) : fallback;
+/**
+ * 저장 실패 안내 문구. version 충돌만 '다른 사람이 먼저 바꿨다'로 알리고, 같은 409라도 중복 id·담당자 검증 같은
+ * 서버 거부는 서버 문구를 그대로 보여 준다(예전에는 모든 409를 충돌로 보여 원인을 가렸다).
+ */
+export const errorText = (error: unknown, fallback: string): string => {
+  if (isVersionConflict(error)) return '다른 사람이 먼저 바꿨습니다. 최신 내용으로 다시 불러옵니다.';
+  if (error instanceof ApiError) return error.message.startsWith('[') ? error.message : `[${error.status}] ${error.message}`;
+  return error instanceof Error && error.message ? error.message : fallback;
+};
 
 /**
  * 행사 상세의 스케줄·할 일, 제작물, 캘린더 블록 (명세 F-04). 기준 저장소는 서버이며 화면은 바로 반영하고 API를 차례로 부른다.
  * 대기 중인 저장이 모두 끝나면 서버 목록을 다시 받아 화면을 맞춘다. 실패하면 알리고 서버 상태로 되돌린다.
  * 이 기기에 남아 있던 예전 저장값은 처음 열 때 서버로 옮긴다.
+ * memberIdByName은 행사 멤버 이름 → 사용자 id이고, 멤버 목록을 아직 못 받았으면 null이다.
  */
-export function useEventLists(eventId: string, assignable: string[]) {
+export function useEventLists(eventId: string, assignable: string[], memberIdByName: ReadonlyMap<string, string> | null) {
   const queryClient = useQueryClient();
   const enabled = eventId !== '' && getToken() !== null;
   const users = useDirectoryUsers({ query: { enabled: getToken() !== null, staleTime: 60_000 } });
@@ -51,7 +59,9 @@ export function useEventLists(eventId: string, assignable: string[]) {
   const blocksQuery = useEventListsListBlocks(eventId, { query: { enabled } });
 
   const nameById = useMemo(() => new Map((users.data ?? []).map((u) => [u.id, u.name])), [users.data]);
-  const idByName = useMemo(() => new Map((users.data ?? []).map((u) => [u.name, u.id])), [users.data]);
+  // 담당자 이름 → id는 행사 멤버 안에서만 찾는다. 전체 직원 명단으로 찾으면 동명이인(다른 계정)이 골라져
+  // 서버가 '담당자는 행사 멤버여야 한다'(409)로 거부한다.
+  const idByName = useMemo(() => memberIdByName ?? new Map<string, string>(), [memberIdByName]);
   const assignableRef = useRef(assignable);
   assignableRef.current = assignable;
   const base = useMemo(() => baseMonday(), []);
@@ -125,7 +135,7 @@ export function useEventLists(eventId: string, assignable: string[]) {
     const assigneeId = (name: string | undefined) => {
       if (!name) return null;
       const id = idByName.get(name);
-      if (!id) throw new Error(`담당자 '${name}'을(를) 찾을 수 없습니다.`);
+      if (!id) throw new Error(`[400] '${name}' 님은 이 행사 멤버가 아니라 담당자로 지정할 수 없습니다.`);
       return id;
     };
     const version = (id: string) => versions.current.get(id) ?? 1;
@@ -222,7 +232,7 @@ export function useEventLists(eventId: string, assignable: string[]) {
 
   // 이 기기에 남은 예전 저장값을 서버로 옮긴다. 서버 목록과 직원 명단을 받은 뒤 행사마다 한 번만 시도한다.
   const migratedFor = useRef<string | null>(null);
-  const ready = enabled && itemsQuery.isSuccess && productsQuery.isSuccess && blocksQuery.isSuccess && users.isSuccess;
+  const ready = enabled && itemsQuery.isSuccess && productsQuery.isSuccess && blocksQuery.isSuccess && users.isSuccess && memberIdByName !== null;
   useEffect(() => {
     if (!ready || migratedFor.current === eventId) return;
     migratedFor.current = eventId;

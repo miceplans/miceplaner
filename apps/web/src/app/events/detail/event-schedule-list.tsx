@@ -4,7 +4,7 @@ import { useContext, useState } from 'react';
 import { ConfirmDialog, Input, Select } from '@miceplans/ui';
 
 import { AssigneeBadge, EditableTitle, ItemAccessContext } from './event-checklist';
-import { addRoot, assignItem, canEditItem, canToggleItem, removeItem, renameItem, toggleItem, type CheckItem } from './event-checklist-model';
+import { addRoot, assignItem, mayEditItem, mayToggleItem, removeItem, renameItem, toggleItem, type CheckItem } from './event-checklist-model';
 import { matchPart, type PartFilter } from './event-parts';
 import { DEFAULT_FILTER, applyFilter, isFilterActive, type ItemFilter } from './event-filter';
 
@@ -29,7 +29,8 @@ export function ScheduleList({
   part?: PartFilter;
   filter?: ItemFilter;
 }) {
-  const { me, members } = useContext(ItemAccessContext);
+  const access = useContext(ItemAccessContext);
+  const { me, members } = access;
   const [adding, setAdding] = useState(false);
   const [value, setValue] = useState('');
   const [date, setDate] = useState('');
@@ -70,8 +71,8 @@ export function ScheduleList({
             <button
               type="button"
               aria-label={`${item.title} ${item.done ? '완료 취소' : '완료 표시'}`}
-              disabled={!canToggleItem(item, me)}
-              title={canToggleItem(item, me) ? undefined : '담당자만 완료할 수 있습니다'}
+              disabled={!mayToggleItem(access, item)}
+              title={mayToggleItem(access, item) ? undefined : access.canEdit === false ? '행사 멤버만 바꿀 수 있습니다' : '담당자만 완료할 수 있습니다'}
               onClick={() => onChange((list) => toggleItem(list, item.id, me))}
               className="flex size-[16px] shrink-0 items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -81,14 +82,14 @@ export function ScheduleList({
             <EditableTitle
               title={item.title}
               onSave={(title) => onChange((list) => renameItem(list, item.id, title, me))}
-              readOnly={!canEditItem(item, me)}
+              readOnly={!mayEditItem(access, item)}
               className="whitespace-nowrap text-md text-fg"
             />
             {item.part && (
               <span className="shrink-0 rounded-md bg-surface-chip px-[6px] py-px text-2xs font-semibold text-fg-secondary">{item.part}</span>
             )}
             <span className="min-w-px flex-1" />
-            {canEditItem(item, me) && <button
+            {mayEditItem(access, item) && <button
               type="button"
               aria-label={`${item.title} 삭제`}
               onClick={() => setDeletingId(item.id)}
@@ -152,7 +153,7 @@ export function ScheduleList({
             <button type="button" onClick={submit} disabled={!value.trim()} className="h-[30px] rounded-md bg-brand px-[10px] text-xs font-semibold text-fg-inverse disabled:opacity-40">추가</button>
             <button type="button" onClick={cancel} className="h-[30px] rounded-md px-[8px] text-xs text-fg-secondary hover:bg-surface-chip">취소</button>
           </div>
-        ) : (
+        ) : access.canEdit !== false && (
           <button type="button" onClick={() => setAdding(true)} className="flex items-center gap-[8px] text-[13px] text-fg-tertiary hover:text-fg-secondary">
             <img alt="" src={`${A}/plus-schedule.svg`} className="size-[14px]" />
             새 일정 추가
