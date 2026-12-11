@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { ConfirmDialog, FlowTopbar, PageFrame, Select, ViewTabs, toast, usePersisted, type ViewTab } from '@miceplans/ui';
 import { getToken, ApiError, isVersionConflict } from '../../lib/api';
@@ -22,9 +22,9 @@ import {
   ALL,
   DOT_OF,
   ITEM_STATUSES,
-  TODAY,
   avatarTone,
   fmtDue,
+  tasksFromItems,
   type Column,
   type DialogState,
   type EventOption,
@@ -35,6 +35,7 @@ import {
 import { taskBoardPrefsStore } from './task-board-store';
 import { TaskCard } from './task-card';
 import { EventSelect } from './event-select';
+import { TaskDetailDialog } from './task-detail-dialog';
 import { TaskDialog } from './task-dialog';
 
 const A = '/assets/task-board';
@@ -115,32 +116,7 @@ export function TaskBoard() {
     itemQueries.forEach((query, i) => {
       const ev = eventList[i];
       if (!ev) return;
-      const items = query.data ?? [];
-      const byId = new Map(items.map((it) => [it.id, it]));
-      // 할 일·하위 할 일의 '일정'은 맨 위 스케줄(program) 제목이다.
-      const rootTitle = (parentId: string | null): string | undefined => {
-        let cur = parentId ? byId.get(parentId) : undefined;
-        while (cur?.parentId) cur = byId.get(cur.parentId);
-        return cur?.title;
-      };
-      for (const it of items) {
-        if (it.kind === 'program') continue;
-        list.push({
-          id: it.id,
-          eventId: ev.id,
-          event: ev.name,
-          schedule: rootTitle(it.parentId) || '일정 미지정',
-          title: it.title,
-          due: it.dueOn,
-          late: !!it.dueOn && it.dueOn < TODAY && it.status !== '완료' && it.status !== '취소',
-          who: it.assigneeId ? (userNameById.get(it.assigneeId) ?? '') : '',
-          assigneeId: it.assigneeId,
-          createdBy: userNameById.get(it.createdBy) ?? '',
-          createdById: it.createdBy,
-          status: it.status,
-          version: it.version,
-        });
-      }
+      list.push(...tasksFromItems(ev, query.data ?? [], userNameById));
     });
     return list;
   }, [itemQueries, eventList, userNameById]);
@@ -201,6 +177,9 @@ export function TaskBoard() {
     const task = tasks.find((t) => t.id === dialog.taskId);
     if (task) editTarget = { task, status: task.status };
   }
+
+  const viewTarget = dialog?.mode === 'view' ? tasks.find((t) => t.id === dialog.taskId) : undefined;
+  const closeDialog = useCallback(() => setDialog(null), []);
 
   /** 할 일은 스케줄(program) 아래에만 둘 수 있다. 같은 이름의 스케줄이 있으면 그 아래에, 없으면 스케줄을 만들어 넣는다. */
   const addTask = async (values: TaskFormValues): Promise<void> => {
@@ -325,6 +304,7 @@ export function TaskBoard() {
                 strike={c.cancelled}
                 canEdit={t.createdById === meId}
                 canComplete={t.assigneeId === meId && !c.done && !c.cancelled}
+                onOpen={() => setDialog({ mode: 'view', taskId: t.id })}
                 onEdit={() => openEdit(t.id)}
                 onComplete={() => completeTask(t.id)}
                 onDelete={() => setDeleting(t)}
@@ -349,9 +329,9 @@ export function TaskBoard() {
           <div className="overflow-x-auto rounded-lg border border-border">
             <div className="min-w-[680px]">
               {sortedTasks.map((task) => (
-                <div key={task.id} className="flex min-h-[56px] items-center gap-[16px] border-b border-border px-[16px] text-base last:border-b-0">
+                <div key={task.id} onClick={() => setDialog({ mode: 'view', taskId: task.id })} className="flex min-h-[56px] cursor-pointer items-center gap-[16px] border-b border-border px-[16px] text-base last:border-b-0">
                   <span className="w-[100px] shrink-0 text-fg-secondary">{task.status}</span>
-                  <span className={`min-w-0 flex-1 font-medium ${task.status === '취소' ? 'text-fg-secondary line-through' : 'text-fg'}`}>{task.title}</span>
+                  <button type="button" aria-haspopup="dialog" title={task.title} className={`min-w-0 flex-1 truncate text-left font-medium ${task.status === '취소' ? 'text-fg-secondary line-through' : 'text-fg'}`}>{task.title}</button>
                   <span className={`w-[100px] shrink-0 whitespace-nowrap ${task.late && task.due ? 'text-error-delay' : 'text-fg-secondary'}`}>{fmtDue(task.due)}</span>
                   <span className={`flex h-[22px] shrink-0 items-center justify-center rounded-lg px-[6px] text-2xs font-semibold whitespace-nowrap ${avatarTone(task.who || '?')}`}>{task.who || '미배정'}</span>
                 </div>
@@ -371,6 +351,21 @@ export function TaskBoard() {
           onCancel={() => setDialog(null)}
           onSubmit={addTask}
           onEventChange={setDialogEventId}
+        />
+      ) : null}
+      {viewTarget ? (
+        <TaskDetailDialog
+          task={viewTarget}
+          event={eventList.find((e) => e.id === viewTarget.eventId)}
+          canEdit={viewTarget.createdById === meId}
+          canComplete={viewTarget.assigneeId === meId && viewTarget.status !== '완료' && viewTarget.status !== '취소'}
+          onEdit={() => openEdit(viewTarget.id)}
+          onComplete={() => completeTask(viewTarget.id)}
+          onDelete={() => {
+            closeDialog();
+            setDeleting(viewTarget);
+          }}
+          onClose={closeDialog}
         />
       ) : null}
       {dialog?.mode === 'edit' && editTarget ? (

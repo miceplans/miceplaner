@@ -18,7 +18,13 @@ const STYLE: Record<BoardColumnKey, { dot: string; badge: string; moreTone: stri
 };
 
 /** 행사의 Task를 상태별 열로 보여 준다. API에 없는 목업 행사(e1~e5)는 표시하지 않는다. */
-export function TaskBoard({ schedules = [], products = [] }: { eventId?: string; schedules?: CheckItem[]; products?: RequestRow[] }) {
+export function TaskBoard({ schedules = [], products = [], onOpenTask }: {
+  eventId?: string;
+  schedules?: CheckItem[];
+  products?: RequestRow[];
+  /** 할 일 카드를 누르면 상세를 연다. 제작물 카드는 할 일이 아니라 누를 수 없다. */
+  onOpenTask?: (id: string) => void;
+}) {
   const [expanded, setExpanded] = useState<Partial<Record<BoardColumnKey, boolean>>>({});
   // 스케줄 트리가 서버 할 일을 담고 있으므로 서버 목록을 따로 합치지 않는다.
   const groups = useMemo(() => groupBoardItems(buildBoardItems([], schedules, products)), [schedules, products]);
@@ -41,8 +47,13 @@ export function TaskBoard({ schedules = [], products = [] }: { eventId?: string;
             {tasks.length === 0 && <p className="m-0 px-[2px] py-[6px] text-[11px] text-fg-muted">항목 없음</p>}
             {shown.map((t) => {
               const done = t.column === '완료';
+              const openable = onOpenTask && t.source === 'task';
               return (
-                <div key={t.id} className="flex flex-col gap-[7px] rounded-xl bg-surface-muted px-[11px] py-[10px]">
+                <div
+                  key={t.id}
+                  onClick={openable ? () => onOpenTask(t.id.replace(/^local:/, '')) : undefined}
+                  className={`flex flex-col gap-[7px] rounded-xl bg-surface-muted px-[11px] py-[10px] ${openable ? 'cursor-pointer hover:bg-surface-chip' : ''}`}
+                >
                   <div className="flex items-center gap-[8px]">
                     {done ? (
                       <span className="flex size-[17px] shrink-0 items-center justify-center rounded-md bg-success-solid">
@@ -51,9 +62,16 @@ export function TaskBoard({ schedules = [], products = [] }: { eventId?: string;
                     ) : (
                       <span className="size-[17px] shrink-0 rounded-md border-[1.5px] border-solid border-border-strong" />
                     )}
-                    <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${done ? 'text-fg-secondary' : 'text-fg'}`} title={t.title}>
-                      {t.title}
-                    </span>
+                    {openable ? (
+                      // 키보드로도 열 수 있게 제목은 버튼이다. 클릭은 카드가 받는다.
+                      <button type="button" aria-haspopup="dialog" className={`min-w-0 flex-1 truncate text-left text-sm font-semibold ${done ? 'text-fg-secondary' : 'text-fg'}`} title={t.title}>
+                        {t.title}
+                      </button>
+                    ) : (
+                      <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${done ? 'text-fg-secondary' : 'text-fg'}`} title={t.title}>
+                        {t.title}
+                      </span>
+                    )}
                   </div>
                   <p className="m-0 flex items-center gap-[5px] text-[10.5px] text-fg-muted">
                     <span className="size-[3px] rounded-full bg-fg-muted" />

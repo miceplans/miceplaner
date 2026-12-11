@@ -22,6 +22,9 @@ const A = '/assets/event-detail';
 
 export const ItemAccessContext = createContext<ItemAccess>({ me: '', members: [] });
 
+/** 할 일 상세 창을 여는 함수. 없으면 '상세' 버튼을 숨긴다. */
+export const ItemDetailContext = createContext<((id: string) => void) | null>(null);
+
 /** 더블클릭하면 입력창으로 바뀌는 제목. Enter·포커스 이탈로 저장하고 Esc로 취소한다. 빈 값은 저장하지 않는다. */
 export function EditableTitle({ title, onSave, className, readOnly = false }: { title: string; onSave: (title: string) => void; className?: string; readOnly?: boolean }) {
   const [editing, setEditing] = useState(false);
@@ -176,6 +179,7 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
   const access = useContext(ItemAccessContext);
   const { me } = access;
   const editable = mayEditItem(access, item);
+  const openDetail = useContext(ItemDetailContext);
 
   return (
     <li className="list-none">
@@ -209,6 +213,17 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
           </span>
         )}
         <span className="min-w-px flex-1" />
+        {openDetail && (
+          <button
+            type="button"
+            aria-label={`${item.title} 상세 보기`}
+            aria-haspopup="dialog"
+            onClick={() => openDetail(item.id)}
+            className="flex h-[22px] shrink-0 items-center whitespace-nowrap rounded-md px-[6px] text-xs text-fg-secondary hover:bg-surface-chip"
+          >
+            상세
+          </button>
+        )}
         {depth > 0 && editable && (
           <Select
             aria-label={`${item.title} 상태`}

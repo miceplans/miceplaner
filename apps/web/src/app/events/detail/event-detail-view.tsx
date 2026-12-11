@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { canChangeEventPublicVisibility, canEditEventItems, canManageMembers, dDayLabel, eventRoleOf } from '@miceplans/domain';
 import { Checkbox, SegmentControl, StatusPill, TextTabs, Toggle, toast, type StatusKey } from '@miceplans/ui';
-import { ItemAccessContext } from './event-checklist';
+import { ItemAccessContext, ItemDetailContext } from './event-checklist';
 import { toggleItem, type CheckItem } from './event-checklist-model';
 import type { Invitee, InviteRole } from './invite-dialog';
 import type { Team } from './event-products-model';
@@ -18,6 +18,7 @@ import {
   getEventsGetQueryKey,
   useClientAccountsList,
   useDirectoryUsers,
+  useEventItemsList,
   useEventsAddMember,
   useEventsAssignClient,
   useEventsClients,
@@ -37,6 +38,8 @@ import { TaskBoard } from './task-board-view';
 import { ClientSelect } from './client-select';
 import { EventCalendar } from './event-calendar';
 import { useEventLists } from './use-event-lists';
+import { tasksFromItems } from '../../task-board/task-board-model';
+import { TaskDetailDialog } from '../../task-board/task-detail-dialog';
 import type { EventListItemDto } from '@miceplans/contracts';
 import { setEventItems, setEventTab } from '../../ai-chat/event-context';
 
@@ -285,6 +288,15 @@ export function EventDetailView() {
     if (next === schedule) toast.error('담당자나 만든 사람만 완료할 수 있습니다.');
     else setSchedule(next);
   };
+  // 할 일 상세 창. 수정·완료는 이 화면에서 바로 하므로 창은 보기 전용이다.
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const closeDetail = useCallback(() => setDetailId(null), []);
+  const itemsQuery = useEventItemsList(eventId, undefined, { query: { enabled: eventId !== '' && getToken() !== null } });
+  const detailTask = useMemo(() => {
+    if (!detailId || !real) return undefined;
+    const names = new Map((users.data ?? []).map((u) => [u.id, u.name]));
+    return tasksFromItems(real, itemsQuery.data ?? [], names).find((t) => t.id === detailId);
+  }, [detailId, real, itemsQuery.data, users.data]);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [invited, setInvited] = useState<(Invitee & { as: InviteRole })[]>([]);
   const addMember = useEventsAddMember();
@@ -399,11 +411,13 @@ export function EventDetailView() {
         <TextTabs tabs={visibleTabs} active={tab} onChange={(t) => setTab(t as TabName)} className="mt-[16px]" />
 
         <ItemAccessContext.Provider value={access}>
+        <ItemDetailContext.Provider value={setDetailId}>
         {(tab === '스케줄' || tab === '할 일') && (
           <FilterBar filter={filter} onChange={setFilter} shown={applyFilter(schedule, filter, access.me).length} total={schedule.length} />
         )}
         {tab === '스케줄' && <ScheduleList items={schedule} onChange={(fn) => setSchedule(fn)} part={part} filter={filter} />}
         {tab === '할 일' && <EventTasks schedules={schedule} onChange={(fn) => setSchedule(fn)} part={part} filter={filter} />}
+        </ItemDetailContext.Provider>
         </ItemAccessContext.Provider>
         {tab === '행사 정보' && <EventFiles eventId={eventId} canManage={canManageClients} />}
         {tab === '행사 정보' && <EventDocs eventId={eventId} part={part} canManage={canManageClients} />}
@@ -422,7 +436,17 @@ export function EventDetailView() {
         )}
       </div>
 
-      <TaskBoard eventId={eventId} schedules={schedule} products={products} />
+      <TaskBoard eventId={eventId} schedules={schedule} products={products} onOpenTask={setDetailId} />
+
+      {detailTask ? (
+        <TaskDetailDialog
+          task={detailTask}
+          event={real ?? undefined}
+          canEdit={false}
+          canComplete={false}
+          onClose={closeDetail}
+        />
+      ) : null}
 
       <div className="flex items-stretch gap-[20px] px-[5px] max-lg:flex-col">
         <div
@@ -448,16 +472,17 @@ export function EventDetailView() {
           <h2 className="m-0 text-xl font-semibold text-black">할 일</h2>
           <div className="flex flex-col gap-[8px]">
             {openTodos.map((todo) => (
-              <label key={todo.id} className="flex h-[37px] cursor-pointer items-center gap-[8px] rounded-md bg-surface-muted px-[11px]">
+              <div key={todo.id} className="flex h-[37px] items-center gap-[8px] rounded-md bg-surface-muted px-[11px]">
                 <Checkbox
                   className="size-[17px]!"
+                  aria-label={`${todo.title} 완료`}
                   checked={false}
                   onChange={() => completeTodo(todo)}
                 />
-                <span className="text-sm font-semibold text-fg">{todo.title}</span>
+                <button type="button" aria-haspopup="dialog" title={todo.title} onClick={() => setDetailId(todo.id)} className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-fg hover:underline">{todo.title}</button>
                 <span className="flex-1" />
                 {todo.due ? <span className="text-[10.5px] text-fg-muted">~{todo.due.slice(5).replace('-', '/')}</span> : null}
-              </label>
+              </div>
             ))}
             {!openTodos.length && (
               <p className="m-0 px-[4px] py-[8px] text-sm text-fg-tertiary">
