@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { BackLink, DatePicker, FlowTopbar, PageFrame, Select, Textarea, toast } from '@miceplans/ui';
-import { LEAVE_KINDS, LEAVE_TODAY, LEAVE_ME, remainingOf, type LeaveEmployee, type LeaveKind } from '../data';
+import { LEAVE_KINDS, LEAVE_TODAY, compRemainingOf, LEAVE_ME, remainingOf, type LeaveEmployee, type LeaveKind } from '../data';
 import { leaveErrorText, useRefreshLeave } from '../use-work-check';
 import { getToken } from '../../../lib/api';
 import { useDirectoryUsers, useGetMe, useLeaveBalances, useLeaveRequest } from '../../../lib/api/generated/endpoints';
@@ -64,7 +64,7 @@ export function LeaveRequestView() {
   // 날짜 범위를 도는 계산은 입력이 바뀔 때만 실행한다.
   const dates = useMemo(() => weekdayDatesBetween(start, multiDay ? end : start), [multiDay, start, end]);
   const days = dates.length * perDay;
-  const remaining = isComp ? ME.compEarned - ME.compUsed : remainingOf(ME);
+  const remaining = isComp ? compRemainingOf(ME) : remainingOf(ME);
   const error = useMemo(() => {
     if (days <= 0) return '[400] 사용 일수가 0일입니다. 주말에는 신청할 수 없으니 날짜를 확인해 주세요.';
     // 대휴 한도는 연도를 넘겨 누적되므로 올해 값만 아는 화면에서는 막지 않고 서버가 판정한다.

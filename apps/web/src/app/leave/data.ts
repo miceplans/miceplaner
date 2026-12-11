@@ -30,6 +30,11 @@ export function remainingOf(emp: LeaveEmployee): number {
   return emp.total - emp.used;
 }
 
+/** 잔여 대휴. 주말 근무로 발생한 일수에서 사용한 일수를 뺀다. */
+export function compRemainingOf(emp: LeaveEmployee): number {
+  return emp.compEarned - emp.compUsed;
+}
+
 /** 휴가 형태. 아이콘은 Figma 마이스플래너 > 연차 아이콘 섹션에서 가져온다. */
 export type LeaveKind = 'full' | 'comp' | 'am-half' | 'pm-half' | 'am-quarter' | 'pm-quarter';
 

@@ -4,13 +4,19 @@ import { useMemo } from 'react';
 import { Button, FlowTopbar, PageFrame } from '@miceplans/ui';
 import { LeaveCalendar } from './leave-calendar';
 import { LocalLeaveNotice } from './local-leave-notice';
-import { LEAVE_ME, LOW_REMAINING_DAYS, MONTH_LABELS, remainingOf, type LeaveEmployee } from './data';
+import { LEAVE_ME, LOW_REMAINING_DAYS, MONTH_LABELS, compRemainingOf, remainingOf, type LeaveEmployee } from './data';
 import { getToken } from '../../lib/api';
 import { useGetMe, useLeaveBalances } from '../../lib/api/generated/endpoints';
 
 function formatDays(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
+
+/** 연차 현황 표의 묶음 열. 대휴는 총 연차에서 차감하지 않으므로 따로 보여 준다 (명세 F-12). */
+const COLUMN_GROUPS = [
+  { label: '연차', columns: ['사용', '잔여'] },
+  { label: '대휴', columns: ['발생', '사용', '잔여'] },
+];
 
 export function LeaveView() {
   const year = new Date().getFullYear();
@@ -41,14 +47,22 @@ export function LeaveView() {
         </div>
         <LocalLeaveNotice />
 
-        <div className="flex w-full flex-col items-start rounded-lg border border-solid border-border">
-          <div className="flex h-[36px] w-full shrink-0 items-center gap-[12px] border-b border-solid border-border bg-surface-sunken px-[16px] text-2xs font-semibold tracking-[0.4px] text-fg-tertiary">
-            <span className="w-[140px] shrink-0">이름</span>
-            <span className="w-[120px] shrink-0">직무</span>
-            <span className="w-[80px] shrink-0">총 연차</span>
-            <span className="w-[80px] shrink-0">사용</span>
-            <span className="w-[80px] shrink-0">잔여</span>
-            <span className="flex-1 whitespace-nowrap">월별 사용(1~12월)</span>
+        <div className="flex w-full flex-col items-start overflow-x-auto rounded-lg border border-solid border-border">
+          <div className="flex h-[52px] w-full min-w-[980px] shrink-0 items-center gap-[12px] border-b border-solid border-border bg-surface-sunken px-[16px] text-2xs font-semibold tracking-[0.4px] text-fg-tertiary">
+            <span className="w-[120px] shrink-0">이름</span>
+            <span className="w-[100px] shrink-0">직무</span>
+            <span className="w-[60px] shrink-0">총 연차</span>
+            {COLUMN_GROUPS.map((g) => (
+              <div key={g.label} className="flex shrink-0 flex-col gap-[4px]">
+                <span className="border-b border-solid border-border pb-[4px] text-fg-secondary">{g.label}</span>
+                <div className="flex gap-[12px]">
+                  {g.columns.map((c) => (
+                    <span key={c} className="w-[52px] shrink-0">{c}</span>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <span className="flex-1 whitespace-nowrap">연차 월별 사용(1~12월)</span>
           </div>
           {employees.map((e, i) => {
             const remaining = remainingOf(e);
@@ -56,17 +70,20 @@ export function LeaveView() {
             return (
               <div
                 key={e.id}
-                className={`flex w-full shrink-0 items-center gap-[12px] px-[16px] ${i < employees.length - 1 ? 'border-b border-solid border-border' : ''}`}
+                className={`flex w-full min-w-[980px] shrink-0 items-center gap-[12px] px-[16px] ${i < employees.length - 1 ? 'border-b border-solid border-border' : ''}`}
               >
-                <div className="flex h-[48px] w-[140px] shrink-0 items-center">
+                <div className="flex h-[48px] w-[120px] shrink-0 items-center">
                   <span title={e.name} className="truncate text-base font-medium text-fg">{e.name}</span>
                 </div>
-                <span className="w-[120px] shrink-0 truncate text-base text-fg-secondary">{e.role}</span>
-                <span className="w-[80px] shrink-0 whitespace-nowrap text-base text-fg">{formatDays(e.total)}일</span>
-                <span className="w-[80px] shrink-0 whitespace-nowrap text-base text-fg">{formatDays(e.used)}일</span>
-                <span className={`w-[80px] shrink-0 whitespace-nowrap text-base font-semibold ${low ? 'text-error' : 'text-fg'}`}>
+                <span className="w-[100px] shrink-0 truncate text-base text-fg-secondary">{e.role}</span>
+                <span className="w-[60px] shrink-0 whitespace-nowrap text-base text-fg">{formatDays(e.total)}일</span>
+                <span className="w-[52px] shrink-0 whitespace-nowrap text-base text-fg">{formatDays(e.used)}일</span>
+                <span className={`w-[52px] shrink-0 whitespace-nowrap text-base font-semibold ${low ? 'text-error' : 'text-fg'}`}>
                   {formatDays(remaining)}일
                 </span>
+                <span className="w-[52px] shrink-0 whitespace-nowrap text-base text-fg">{formatDays(e.compEarned)}일</span>
+                <span className="w-[52px] shrink-0 whitespace-nowrap text-base text-fg">{formatDays(e.compUsed)}일</span>
+                <span className="w-[52px] shrink-0 whitespace-nowrap text-base font-semibold text-fg">{formatDays(compRemainingOf(e))}일</span>
                 <div className="flex flex-1 items-center gap-[4px]">
                   {MONTH_LABELS.map((m, mi) => {
                     const days = e.monthly[mi] ?? 0;

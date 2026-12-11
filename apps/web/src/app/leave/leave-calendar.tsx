@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, ConfirmDialog, Dialog, toast } from '@miceplans/ui';
 import { getToken } from '../../lib/api';
-import { LEAVE_KINDS, LEAVE_TODAY, type LeaveEmployee } from './data';
+import { LEAVE_KINDS, LEAVE_TODAY, compRemainingOf, type LeaveEmployee } from './data';
 import { leaveErrorText, useRefreshLeave, useWorkCheck } from './use-work-check';
 import { useDirectoryUsers, useLeaveCancel, useLeaveList } from '../../lib/api/generated/endpoints';
 
@@ -61,7 +61,7 @@ export function LeaveCalendar({ employees, me }: { employees: LeaveEmployee[]; m
   const [month, setMonth] = useState(now.getMonth() + 1);
   const { weekendWork, toggleWeekendWork } = useWorkCheck();
   const { compEarned } = me;
-  const compRemaining = me.compEarned - me.compUsed;
+  const compRemaining = compRemainingOf(me);
   const refresh = useRefreshLeave();
   const cancelLeave = useLeaveCancel();
   const [canceling, setCanceling] = useState<Entry | null>(null);
