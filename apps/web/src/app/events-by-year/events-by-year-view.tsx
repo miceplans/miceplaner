@@ -78,7 +78,7 @@ export function EventsByYearView() {
                 <span className="whitespace-nowrap text-base text-fg-secondary">
                   {e.startDate === e.endDate ? fmtDate(e.startDate) : `${fmtDate(e.startDate)} – ${fmtDate(e.endDate)}`}
                 </span>
-                {e.clientName ? <span className="whitespace-nowrap text-base text-fg-secondary">{e.clientName}</span> : null}
+                {e.clientName ? <span title={e.clientName} className="max-w-[200px] truncate text-base text-fg-secondary">{e.clientName}</span> : null}
                 <StatusPill status={e.status} />
                 <img alt="" src={`${A}/chevron.svg`} className="size-[20px] shrink-0" />
               </a>

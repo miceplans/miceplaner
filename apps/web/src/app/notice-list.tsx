@@ -30,16 +30,16 @@ function NoticeItem({ notice, onDismiss, onRemove }: { notice: NoticeDto; onDism
     <article className="flex w-full flex-col items-start gap-[6px] border-b border-solid border-border px-[10px] py-[16px] first:border-t hover:bg-surface-sunken">
       <div className="flex w-full items-center gap-[8px]">
         {notice.dismissedAt ? null : (
-          <span className="flex h-[18px] items-center justify-center whitespace-nowrap rounded-sm bg-brand-tint px-[6px] text-2xs font-bold text-brand">고정</span>
+          <span className="flex h-[18px] shrink-0 items-center justify-center whitespace-nowrap rounded-sm bg-brand-tint px-[6px] text-2xs font-bold text-brand">고정</span>
         )}
         {notice.eventName ? (
-          <span className="flex h-[18px] items-center justify-center whitespace-nowrap rounded-sm bg-surface-sunken px-[6px] text-2xs font-medium text-fg-secondary">{notice.eventName}</span>
+          <span title={notice.eventName} className="h-[18px] max-w-[200px] truncate rounded-sm bg-surface-sunken px-[6px] text-2xs font-medium leading-[18px] text-fg-secondary">{notice.eventName}</span>
         ) : null}
-        <h3 className="m-0 whitespace-nowrap text-base font-semibold text-fg">{notice.title}</h3>
+        <h3 title={notice.title} className="m-0 truncate text-base font-semibold text-fg">{notice.title}</h3>
         <div className="h-px min-w-px flex-1" />
         <span className="whitespace-nowrap text-2xs text-fg-tertiary">{formatDate(notice.createdAt)}</span>
       </div>
-      <p className="m-0 text-base text-fg-secondary">{notice.body}</p>
+      <p className="m-0 w-full break-words text-base text-fg-secondary">{notice.body}</p>
       <div className="flex w-full items-center gap-[10px]">
         <span className="whitespace-nowrap text-2xs text-fg-tertiary">{notice.authorName}</span>
         <div className="h-px min-w-px flex-1" />
@@ -150,7 +150,7 @@ export function NoticeList() {
       {writing ? (
         <div className="flex w-full flex-col items-start gap-[10px] border-b border-solid border-border bg-surface-sunken px-[10px] py-[16px]">
           <div className="flex w-full items-center gap-[8px]">
-            <select value={scope} onChange={(e) => setScope(e.target.value)} className="h-[32px] rounded-md border border-solid border-border bg-surface px-[8px] text-sm text-fg">
+            <select value={scope} onChange={(e) => setScope(e.target.value)} className="h-[32px] max-w-[240px] truncate rounded-md border border-solid border-border bg-surface px-[8px] text-sm text-fg max-md:max-w-[45%]">
               {isSuperAdmin ? <option value="">전체</option> : null}
               {writableEvents.map((e) => (
                 <option key={e.id} value={e.id}>{e.name}</option>

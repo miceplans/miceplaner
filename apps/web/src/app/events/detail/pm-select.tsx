@@ -43,7 +43,7 @@ export function PmSelect({
     },
   });
 
-  if (!canChange) return <>{text}</>;
+  if (!canChange) return <span title={text} className="block truncate">{text}</span>;
 
   return (
     <div className="relative -ml-[8px]" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
@@ -52,7 +52,8 @@ export function PmSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`rounded-md px-[8px] py-[4px] text-base hover:bg-surface-subtle ${text ? 'text-fg' : 'text-fg-tertiary'}`}
+        title={text || undefined}
+        className={`block max-w-full truncate rounded-md px-[8px] py-[4px] text-base hover:bg-surface-subtle ${text ? 'text-fg' : 'text-fg-tertiary'}`}
       >
         {text || 'PM 선택'}
       </button>

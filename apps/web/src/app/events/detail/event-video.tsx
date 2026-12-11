@@ -120,9 +120,9 @@ export function VideoSection({ eventId }: { eventId: string }) {
             ) : (
               saved && (
                 <>
-                  <span className={`${CELL} w-[280px]`}>{saved.led}</span>
-                  <span className={`${CELL} w-[180px]`}>{saved.resolution}</span>
-                  <span className={`${CELL} w-[220px]`}>{saved.videoType}</span>
+                  <span className={`${CELL} w-[280px]`}><span title={saved.led} className="truncate">{saved.led}</span></span>
+                  <span className={`${CELL} w-[180px]`}><span title={saved.resolution} className="truncate">{saved.resolution}</span></span>
+                  <span className={`${CELL} w-[220px]`}><span title={saved.videoType} className="truncate">{saved.videoType}</span></span>
                   <span className="flex-1" />
                   <button
                     type="button"

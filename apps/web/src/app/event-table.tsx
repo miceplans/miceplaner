@@ -42,12 +42,12 @@ type ColKey = 'period' | 'client' | 'pm' | 'am' | 'design' | 'video' | 'status' 
 const COL_DEFS: Record<ColKey, { label: string; icon: string; w: string }> = {
   period: { label: '기간', icon: '7db78', w: 'w-[140px]' },
   client: { label: '고객사', icon: 'fe6d8', w: 'w-[130px]' },
-  pm: { label: 'PM', icon: '15302', w: 'w-[65px]' },
-  am: { label: 'AM', icon: '15302', w: 'w-[65px]' },
+  pm: { label: 'PM', icon: '15302', w: 'w-[80px]' },
+  am: { label: 'AM', icon: '15302', w: 'w-[80px]' },
   design: { label: '디자인', icon: '15302', w: 'w-[85px]' },
   video: { label: '영상', icon: '15302', w: 'w-[85px]' },
   status: { label: '상태', icon: 'f8a2c', w: 'w-[110px]' },
-  place: { label: '장소', icon: '7bb84', w: 'min-w-px flex-1' },
+  place: { label: '장소', icon: '7bb84', w: 'min-w-[120px] flex-1' },
 };
 
 const STATUSES: StatusKey[] = ['진행중', '성공', '확인중', '실패', '만료', '보류중', '제출', '반려', '종료'];
@@ -114,7 +114,7 @@ export function EventTable({ initial, adding: controlledAdding, onAddingChange }
   const cell = (e: EventRow, key: ColKey) => {
     if (key === 'status') return <StatusPill status={e.status} />;
     const value = key === 'period' ? formatPeriod(e.startDate, e.endDate) : e[key];
-    return <span className={`whitespace-nowrap ${key === 'period' ? 'text-fg-secondary' : 'text-fg'}`}>{value}</span>;
+    return <span title={value} className={`truncate ${key === 'period' ? 'text-fg-secondary' : 'text-fg'}`}>{value}</span>;
   };
 
   const onRowDrop = (to: number) => {
@@ -211,14 +211,14 @@ export function EventTable({ initial, adding: controlledAdding, onAddingChange }
               className={`flex h-full cursor-grab items-center gap-[6px] px-[16px] ${col.w} ${colDrag?.from === key ? 'opacity-40' : ''} ${isOver ? 'bg-surface-sunken shadow-[inset_2px_0_0_0_currentColor]' : ''}`}
             >
               <img alt="" src={`${A}/${col.icon}.svg`} className="size-[13px]" />
-              <span className="whitespace-nowrap">{col.label}</span>
+              <span title={col.label} className="truncate">{col.label}</span>
             </div>
           );
         })}
         {attrs.columns.map((col) => (
           <div key={col.id} className={`flex h-full items-center px-[16px] ${col.id === 'budget' ? 'w-[140px]' : 'w-[110px]'}`}>
             <span className="mr-[5px] text-[11px] text-fg-tertiary">{attrType(col.type).mark}</span>
-            <span className="whitespace-nowrap">{col.label}</span>
+            <span title={col.label} className="truncate">{col.label}</span>
           </div>
         ))}
         <div className="flex h-full w-[36px] shrink-0 items-center justify-center">
@@ -270,7 +270,7 @@ export function EventTable({ initial, adding: controlledAdding, onAddingChange }
                 ) : (
                   <span aria-hidden style={{ backgroundColor: eventColor(e.color, e.id) }} className="size-[8px] shrink-0 rounded-full" />
                 )}
-                <span className="whitespace-nowrap">{e.name}</span>
+                <span title={e.name} className="truncate">{e.name}</span>
               </div>
               {cols.map((key) => (
                 <div key={key} className={`flex h-full items-center px-[16px] ${COL_DEFS[key].w}`}>
@@ -354,13 +354,13 @@ function AttrCell({ type = 'text', value, onSave }: { type?: EventAttrType; valu
     return (
       <button
         type="button"
-        title={value?.trim() ? '클릭해서 수정' : '클릭해서 입력'}
+        title={value?.trim() ? `${value} (클릭해서 수정)` : '클릭해서 입력'}
         onClick={(e) => {
           e.preventDefault();
           setDraft(value ?? '');
           setEditing(true);
         }}
-        className={`whitespace-nowrap text-left text-base hover:underline ${value?.trim() ? 'text-fg' : 'text-fg-tertiary'}`}
+        className={`truncate text-left text-base hover:underline ${value?.trim() ? 'text-fg' : 'text-fg-tertiary'}`}
       >
         {value?.trim() ? value : EMPTY_ATTR}
       </button>

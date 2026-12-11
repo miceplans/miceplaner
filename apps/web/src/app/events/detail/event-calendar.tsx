@@ -368,7 +368,7 @@ export function EventCalendar({
                           dragging ? 'z-[5] cursor-grabbing shadow-card' : e.source === 'schedule' ? 'z-[3] cursor-pointer' : 'z-[3] cursor-grab transition-[top,left] duration-100'
                         } ${selected ? 'ring-2 ring-fg ring-offset-1' : 'focus-visible:ring-2 focus-visible:ring-fg'}`}
                       >
-                        <p className="m-0 flex items-center gap-[4px] text-[10px] font-bold"><span className="size-[4px] rounded-full bg-fg-inverse" />{e.title}</p>
+                        <p className="m-0 flex items-center gap-[4px] text-[10px] font-bold"><span className="size-[4px] shrink-0 rounded-full bg-fg-inverse" /><span title={e.title} className="truncate">{e.title}</span></p>
                         {e.end - e.start >= 1 && <p className="m-0 mt-[1px] text-[8.5px] opacity-80">{formatRange(e.start, e.end)}</p>}
                       </div>
                     );

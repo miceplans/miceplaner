@@ -20,7 +20,7 @@ export const taskDraft = z.object({
   assigneeId: uuid.nullable().default(null),
 });
 export const taskDraftsPayload = z.object({ drafts: z.array(taskDraft).min(1).max(20) });
-export const notificationPayload = z.object({ recipientId: uuid, itemId: uuid.nullable().default(null), kind: z.enum(NOTIFICATION_KINDS), title: z.string().trim().min(1).max(200) });
+export const notificationPayload = z.object({ recipientId: uuid, itemId: uuid.nullable().default(null), /** 공지 알림은 공지를 올릴 때만 생기므로 AI가 제안할 수 없다. */ kind: z.enum(NOTIFICATION_KINDS).exclude(['notice']), title: z.string().trim().min(1).max(200) });
 export const wikiEditPayload = z.object({ docId: uuid, baseVersion: z.number().int().positive(), bodyMd: z.string().max(200_000) });
 
 export const PROPOSAL_PAYLOADS = { task_drafts: taskDraftsPayload, notification: notificationPayload, wiki_edit: wikiEditPayload } as const satisfies Record<ProposalKind, z.ZodType>;

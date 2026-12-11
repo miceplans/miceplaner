@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { canChangeEventPublicVisibility, canEditEventItems, canManageMembers, dDayLabel, eventRoleOf } from '@miceplans/domain';
-import { Checkbox, SegmentControl, StatusPill, TextTabs, Toggle, toast, type StatusKey } from '@miceplans/ui';
+import { useRouter } from 'next/navigation';
+import { canChangeEventPublicVisibility, canDeleteEvent, canEditEventItems, canManageMembers, dDayLabel, eventRoleOf } from '@miceplans/domain';
+import { Checkbox, ConfirmDialog, SegmentControl, StatusPill, TextTabs, Toggle, toast, type StatusKey } from '@miceplans/ui';
 import { ItemAccessContext, ItemDetailContext } from './event-checklist';
 import { toggleItem, type CheckItem } from './event-checklist-model';
 import type { Invitee, InviteRole } from './invite-dialog';
@@ -24,6 +25,7 @@ import {
   useEventsClients,
   useEventsGet,
   useEventsMembers,
+  useEventsRemove,
   useEventsSetPublicVisibility,
   useEventsUnassignClient,
   useGetMe,
@@ -97,9 +99,12 @@ const CARD = 'rounded-xl bg-surface shadow-card';
 function Prop({ icon, label, children }: { icon: string; label: string; children: ReactNode }) {
   return (
     <div className="flex h-[32px] items-center gap-[10px] text-base">
-      <img alt="" src={`${A}/${icon}.svg`} className="size-[16px]" />
+      <img alt="" src={`${A}/${icon}.svg`} className="size-[16px] shrink-0" />
       <span className="w-[90px] shrink-0 text-fg-secondary">{label}</span>
-      <span className="text-fg">{children}</span>
+      {/* 선택창 팝업이 잘리지 않게 바깥은 자르지 않고, 글자만 말줄임한다. */}
+      <span className="min-w-0 flex-1 text-fg">
+        {typeof children === 'string' ? <span title={children} className="block truncate">{children}</span> : children}
+      </span>
     </div>
   );
 }
@@ -125,6 +130,7 @@ function toEventInfo(real: EventListItemDto): EventInfo {
 
 export function EventDetailView() {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [eventId, setEventId] = useState('');
   useEffect(() => {
     setEventId(new URLSearchParams(window.location.search).get('id') ?? '');
@@ -327,20 +333,39 @@ export function EventDetailView() {
   };
   // 멤버 초대는 서버와 같이 PM·AM·Super Admin이 한다.
   const canInvite = roleResolved && canManageMembers(eventRole);
+  // 행사 삭제는 서버와 같이 PM·Super Admin만 한다. 확인 창에서 한 번 확인한 뒤 삭제한다 (명세 F-02).
+  const canDelete = roleResolved && real !== null && canDeleteEvent(eventRole);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const removeEvent = useEventsRemove();
+  const deleteEvent = () => {
+    setDeleteOpen(false);
+    removeEvent.mutate(
+      { id: eventId },
+      {
+        onSuccess: () => {
+          toast.info('행사를 삭제했습니다.');
+          queryClient.setQueriesData<EventListItemDto[]>({ queryKey: getEventsListQueryKey() }, (list) => list?.filter((e) => e.id !== eventId));
+          // 삭제한 행사의 조회는 404가 되므로 다시 받지 않고, 목록·내 할 일·알림 등 나머지만 새로 받는다.
+          void queryClient.invalidateQueries({ predicate: (q) => !String(q.queryKey[0]).startsWith(`/events/${eventId}`) });
+          router.replace('/');
+        },
+        onError: (error) => toast.error(error instanceof ApiError ? error.message : '[500] 행사를 삭제하지 못했습니다.'),
+      },
+    );
+  };
 
   return (
     <div className="flex min-h-full w-full flex-col gap-[20px] bg-surface px-[28px] py-[24px] max-md:px-[16px]">
       <div className="flex flex-col items-start pb-[40px] pt-[44px]">
-        <div className="flex w-full items-center gap-[12px]">
+        <div className="flex w-full items-center gap-[12px] max-lg:flex-wrap">
           <span aria-hidden style={{ backgroundColor: event.color }} className="h-[33px] w-[9px] shrink-0 rounded-sm" />
-          <h1 className="m-0 text-[28px] font-bold text-fg">{event.name}</h1>
-          <div className="h-px min-w-px flex-1" />
-          <div className="flex items-center gap-[8px]">
+          <h1 title={event.name} className="m-0 min-w-0 flex-1 truncate text-[28px] font-bold text-fg">{event.name}</h1>
+          <div className="flex shrink-0 items-center gap-[8px] max-lg:w-full max-lg:flex-wrap">
             {canInvite && (
               <button
                 type="button"
                 onClick={() => setInviteOpen(true)}
-                className="mr-[8px] h-[32px] rounded-sm border border-solid border-border px-[14px] text-base font-medium text-fg-secondary hover:bg-surface-subtle"
+                className="mr-[8px] h-[32px] whitespace-nowrap rounded-sm border border-solid border-border px-[14px] text-base font-medium text-fg-secondary hover:bg-surface-subtle"
               >
                 + 멤버 초대
               </button>
@@ -354,6 +379,19 @@ export function EventDetailView() {
             )}
             <span className="whitespace-nowrap text-base text-fg-secondary">Client에게 공개</span>
             <Toggle checked={isPublic} onChange={setIsPublic} ariaLabel="Client 공개 상태 변경" />
+            {canDelete && (
+              <>
+                <span aria-hidden className="mx-[4px] h-[16px] w-px bg-border-strong" />
+                <button
+                  type="button"
+                  disabled={removeEvent.isPending}
+                  onClick={() => setDeleteOpen(true)}
+                  className="h-[32px] whitespace-nowrap rounded-sm border border-solid border-border px-[14px] text-base font-medium text-error-delay hover:bg-surface-subtle disabled:opacity-50"
+                >
+                  행사 삭제
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -376,9 +414,9 @@ export function EventDetailView() {
           </Prop>
           {invited.length > 0 && (
             <Prop icon="prop-person" label="초대됨">
-              <span className="flex items-center gap-[8px]">
+              <span title={invited.map((p) => `${p.name} · ${p.as}`).join(', ')} className="block truncate">
                 {invited.map((p) => (
-                  <span key={p.id} className="text-sm">
+                  <span key={p.id} className="mr-[8px] text-sm">
                     {p.name} · {p.as}
                   </span>
                 ))}
@@ -474,14 +512,13 @@ export function EventDetailView() {
             {openTodos.map((todo) => (
               <div key={todo.id} className="flex h-[37px] items-center gap-[8px] rounded-md bg-surface-muted px-[11px]">
                 <Checkbox
-                  className="size-[17px]!"
+                  className="size-[17px]! shrink-0"
                   aria-label={`${todo.title} 완료`}
                   checked={false}
                   onChange={() => completeTodo(todo)}
                 />
                 <button type="button" aria-haspopup="dialog" title={todo.title} onClick={() => setDetailId(todo.id)} className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-fg hover:underline">{todo.title}</button>
-                <span className="flex-1" />
-                {todo.due ? <span className="text-[10.5px] text-fg-muted">~{todo.due.slice(5).replace('-', '/')}</span> : null}
+                {todo.due ? <span className="shrink-0 text-[10.5px] text-fg-muted">~{todo.due.slice(5).replace('-', '/')}</span> : null}
               </div>
             ))}
             {!openTodos.length && (
@@ -502,6 +539,15 @@ export function EventDetailView() {
         calEvents={calEvents}
         onCalEventsChange={setCalEvents}
       />
+
+      {deleteOpen && (
+        <ConfirmDialog
+          title={`'${event.name}' 행사를 삭제할까요?`}
+          body="스케줄·할 일과 첨부 파일도 함께 삭제되며, 화면에서 되돌릴 수 없습니다."
+          onConfirm={deleteEvent}
+          onClose={() => setDeleteOpen(false)}
+        />
+      )}
 
       {inviteOpen && (
         <InviteDialog

@@ -74,8 +74,8 @@ export function TaskBoard({ schedules = [], products = [], onOpenTask }: {
                     )}
                   </div>
                   <p className="m-0 flex items-center gap-[5px] text-[10.5px] text-fg-muted">
-                    <span className="size-[3px] rounded-full bg-fg-muted" />
-                    {t.source === '제작물' ? `제작물 · ${t.meta}` : t.meta}
+                    <span className="size-[3px] shrink-0 rounded-full bg-fg-muted" />
+                    <span className="truncate" title={t.meta}>{t.source === '제작물' ? `제작물 · ${t.meta}` : t.meta}</span>
                   </p>
                 </div>
               );

@@ -59,9 +59,9 @@ export function LeaveView() {
                 className={`flex w-full shrink-0 items-center gap-[12px] px-[16px] ${i < employees.length - 1 ? 'border-b border-solid border-border' : ''}`}
               >
                 <div className="flex h-[48px] w-[140px] shrink-0 items-center">
-                  <span className="whitespace-nowrap text-base font-medium text-fg">{e.name}</span>
+                  <span title={e.name} className="truncate text-base font-medium text-fg">{e.name}</span>
                 </div>
-                <span className="w-[120px] shrink-0 whitespace-nowrap text-base text-fg-secondary">{e.role}</span>
+                <span className="w-[120px] shrink-0 truncate text-base text-fg-secondary">{e.role}</span>
                 <span className="w-[80px] shrink-0 whitespace-nowrap text-base text-fg">{formatDays(e.total)}일</span>
                 <span className="w-[80px] shrink-0 whitespace-nowrap text-base text-fg">{formatDays(e.used)}일</span>
                 <span className={`w-[80px] shrink-0 whitespace-nowrap text-base font-semibold ${low ? 'text-error' : 'text-fg'}`}>

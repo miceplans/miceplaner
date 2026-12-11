@@ -38,10 +38,11 @@ function toRow(event: EventListItemDto): EventRow {
 export default function HomePage() {
   const [tab, setTab] = useState(0);
   const events = useEventsList();
+  // 상태가 '종료'인 행사는 메인에서 숨긴다(연도별 보기에는 남는다). D-day의 '종료' 표시와는 무관하다.
   // 내 행사 탭은 내가 멤버로 지정된 행사(역할 무관)만 보인다. 판정은 목록 응답의 isMember다.
   const mine = tab === 2;
   const shown = useMemo(
-    () => (events.data ?? []).filter((event) => !mine || event.isMember).map(toRow),
+    () => (events.data ?? []).filter((event) => event.status !== '종료' && (!mine || event.isMember)).map(toRow),
     [events.data, mine],
   );
   return (

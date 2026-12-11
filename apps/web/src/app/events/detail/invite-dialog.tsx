@@ -65,7 +65,7 @@ export function InviteDialog({
       >
         <div className="flex flex-col gap-[2px]">
           <h2 className="m-0 text-lg font-semibold text-fg">멤버 초대</h2>
-          <p className="m-0 text-sm text-fg-tertiary">{eventName}</p>
+          <p title={eventName} className="m-0 truncate text-sm text-fg-tertiary">{eventName}</p>
         </div>
 
         <Input
@@ -84,9 +84,9 @@ export function InviteDialog({
               <li key={p.id}>
                 <label className={`flex h-[40px] cursor-pointer items-center gap-[10px] rounded-md px-[8px] hover:bg-surface-subtle ${on ? 'bg-surface-muted' : ''}`}>
                   <Checkbox checked={on} onChange={() => toggle(p.id)} />
-                  <span className="text-base text-fg">{p.name}</span>
+                  <span title={p.name} className="truncate text-base text-fg">{p.name}</span>
                   <span className="flex-1" />
-                  <span className="text-xs text-fg-tertiary">{p.role}</span>
+                  <span className="shrink-0 whitespace-nowrap text-xs text-fg-tertiary">{p.role}</span>
                 </label>
               </li>
             );

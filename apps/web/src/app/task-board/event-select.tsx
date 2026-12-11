@@ -10,17 +10,18 @@ export function EventSelect({ value, onChange, events }: { value: string; onChan
     onChange(v);
     setOpen(false);
   };
+  const selectedName = events.find((e) => e.id === value)?.name ?? ALL;
   const item = 'flex w-full items-center gap-[8px] px-[12px] py-[8px] text-left text-base hover:bg-surface-chip';
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <button
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-[32px] items-center gap-[6px] rounded-sm border border-solid border-border px-[10px] text-base font-semibold whitespace-nowrap text-fg"
+        className="flex h-[32px] max-w-full items-center gap-[6px] rounded-sm border border-solid border-border px-[10px] text-base font-semibold whitespace-nowrap text-fg"
       >
-        {events.find((e) => e.id === value)?.name ?? ALL}
+        <span title={selectedName} className="max-w-[280px] truncate max-md:max-w-[180px]">{selectedName}</span>
         <span aria-hidden className="text-2xs text-fg-secondary">▾</span>
       </button>
       {open ? (
@@ -36,7 +37,7 @@ export function EventSelect({ value, onChange, events }: { value: string; onChan
               <li key={e.id} className={i > 0 && events[i - 1]!.mine !== e.mine ? 'mt-[4px] border-t border-solid border-border pt-[4px]' : ''}>
                 <button type="button" role="option" aria-selected={value === e.id} onClick={() => pick(e.id)} className={`${item} ${value === e.id ? 'text-brand' : 'text-fg'}`}>
                   <span className="min-w-0 flex-1 truncate">{e.name}</span>
-                  {e.mine ? <span className="rounded-xs bg-brand-tint px-[6px] text-2xs text-brand">내 행사</span> : null}
+                  {e.mine ? <span className="shrink-0 whitespace-nowrap rounded-xs bg-brand-tint px-[6px] text-2xs text-brand">내 행사</span> : null}
                   <span className="text-2xs text-fg-secondary">{e.startDate.slice(2, 7).replace('-', '.')}</span>
                 </button>
               </li>

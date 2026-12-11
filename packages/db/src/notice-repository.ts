@@ -53,6 +53,12 @@ export async function createNotice(client: PoolClient, actorId: string, eventId:
   return (await getNotice(client, id))!;
 }
 
+/** 방금 올린 공지의 알림을 받는 사람마다 만들고 받은 사용자 ID를 돌려준다. 공지를 만든 트랜잭션에서만 부를 수 있다. */
+export async function notifyNotice(client: PoolClient, noticeId: string): Promise<string[]> {
+  const { rows } = await client.query<{ userId: string }>(`SELECT r AS "userId" FROM notify_notice($1) AS r`, [noticeId]);
+  return rows.map((r) => r.userId);
+}
+
 /**
  * 공지 삭제는 soft delete다. 작성자와 Super Admin만 한다 (soft_delete_notice 내부 권한 검사).
  * 삭제 감사 로그는 함수가 남긴다.

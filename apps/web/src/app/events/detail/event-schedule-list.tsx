@@ -83,7 +83,7 @@ export function ScheduleList({
               title={item.title}
               onSave={(title) => onChange((list) => renameItem(list, item.id, title, me))}
               readOnly={!mayEditItem(access, item)}
-              className="whitespace-nowrap text-md text-fg"
+              className="min-w-0 truncate text-md text-fg"
             />
             {item.part && (
               <span className="shrink-0 rounded-md bg-surface-chip px-[6px] py-px text-2xs font-semibold text-fg-secondary">{item.part}</span>

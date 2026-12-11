@@ -67,7 +67,7 @@ export function LeadSelect({
     else changeRole.mutate({ id: eventId, userId: user.id, data: { role: current === role ? 'member' : role } }, options);
   };
 
-  if (!canManage) return <>{text}</>;
+  if (!canManage) return <span title={text} className="block truncate">{text}</span>;
 
   return (
     <div className="relative -ml-[8px]" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
@@ -76,7 +76,8 @@ export function LeadSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`rounded-md px-[8px] py-[4px] text-base hover:bg-surface-subtle ${text ? 'text-fg' : 'text-fg-tertiary'}`}
+        title={text || undefined}
+        className={`block max-w-full truncate rounded-md px-[8px] py-[4px] text-base hover:bg-surface-subtle ${text ? 'text-fg' : 'text-fg-tertiary'}`}
       >
         {text || `${LEAD_LABEL[role]} 선택`}
       </button>

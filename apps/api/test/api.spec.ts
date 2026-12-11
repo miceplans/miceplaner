@@ -390,6 +390,15 @@ describe('알림 (F-06)', () => {
   });
 });
 
+describe('공지 알림 (F-13)', () => {
+  it('공지를 올리면 받는 사람의 알림에 뜨고 올린 사람에게는 뜨지 않는다', async () => {
+    await api().post('/notices').set(as('admin')).send({ eventId: null, title: '점검 안내', body: '내용' }).expect(201);
+    const mine = (user: 'staff' | 'admin') => api().get('/notifications?unread=true').set(as(user)).expect(200);
+    expect((await mine('staff')).body).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'notice', eventId: null, title: '[공지] 점검 안내' })]));
+    expect((await mine('admin')).body).not.toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'notice' })]));
+  });
+});
+
 describe('Client 포털 (F-07)', () => {
   it('낮은 직원은 포털을 쓸 수 없고 Client는 지정된 행사만 본다', async () => {
     await api().get('/portal/events').set(as('staff')).expect(403);
