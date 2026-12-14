@@ -73,7 +73,7 @@ export function ScheduleList({
               aria-label={`${item.title} ${item.done ? '완료 취소' : '완료 표시'}`}
               disabled={!mayToggleItem(access, item)}
               title={mayToggleItem(access, item) ? undefined : access.canEdit === false ? '행사 멤버만 바꿀 수 있습니다' : '담당자만 완료할 수 있습니다'}
-              onClick={() => onChange((list) => toggleItem(list, item.id, me))}
+              onClick={() => onChange((list) => toggleItem(list, item.id, me, access.admin))}
               className="flex size-[16px] shrink-0 items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
             >
               <img alt="" src={`${A}/${status.dot}.svg`} className="size-[7px]" />
@@ -81,7 +81,7 @@ export function ScheduleList({
             <span className={`w-[24px] shrink-0 whitespace-nowrap text-xs ${status.tone}`}>{status.text}</span>
             <EditableTitle
               title={item.title}
-              onSave={(title) => onChange((list) => renameItem(list, item.id, title, me))}
+              onSave={(title) => onChange((list) => renameItem(list, item.id, title, me, access.admin))}
               readOnly={!mayEditItem(access, item)}
               className="min-w-0 truncate text-md text-fg"
             />
@@ -102,7 +102,7 @@ export function ScheduleList({
                 {item.date}{item.start !== undefined && item.end !== undefined ? ` ${formatTime(item.start)}–${formatTime(item.end)}` : ''}
               </span>
             )}
-            <AssigneeBadge item={item} onAssign={(a) => onChange((list) => assignItem(list, item.id, a, me))} />
+            <AssigneeBadge item={item} onAssign={(a) => onChange((list) => assignItem(list, item.id, a, me, access.admin))} />
           </li>
         );
       })}
@@ -166,7 +166,7 @@ export function ScheduleList({
           body="삭제한 일정은 복구할 수 없습니다."
           onClose={() => setDeletingId(null)}
           onConfirm={() => {
-            onChange((list) => removeItem(list, deletingItem.id, me));
+            onChange((list) => removeItem(list, deletingItem.id, me, access.admin));
             setDeletingId(null);
           }}
         />
