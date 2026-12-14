@@ -8,6 +8,7 @@ import { createPersistedStore, usePersisted } from '@miceplans/ui/persisted-stor
 import { EMPTY_ATTR, type EventAttrType, useEventAttrs } from './event-attrs';
 import { eventColor } from '../lib/event-color';
 import { BudgetCell } from './event-budget';
+import { withWeekday } from '../lib/weekday';
 
 const A = '/assets/schedule';
 
@@ -70,7 +71,7 @@ function reorder<T>(list: T[], from: number, to: number): T[] {
 }
 
 function formatPeriod(start: string, end: string): string {
-  const f = (d: string) => d.slice(5).replace('-', '.');
+  const f = (d: string) => withWeekday(d.slice(5).replace('-', '.'), d);
   if (!start) return '';
   return !end || end === start ? f(start) : `${f(start)} – ${f(end)}`;
 }

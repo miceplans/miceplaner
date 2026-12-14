@@ -2,14 +2,15 @@
 
 import { useState } from 'react';
 import { Button, Checkbox, DatePicker, Dialog, Input, SegmentControl, type PersonalTodo } from '@miceplans/ui';
+import { withWeekday } from '../../lib/weekday';
 
 type DateMode = 'due' | 'range';
 
 const label = 'flex flex-col gap-[4px] text-sm text-fg-secondary';
 
-/** 목록에 보여 줄 날짜 문구. 저장 형식은 YYYY-MM-DD, 화면은 MM.DD다. */
+/** 목록에 보여 줄 날짜 문구. 저장 형식은 YYYY-MM-DD, 화면은 MM.DD (요일)이다. */
 function fmtDate(todo: PersonalTodo): string {
-  const md = (iso: string) => `${iso.slice(5, 7)}.${iso.slice(8, 10)}`;
+  const md = (iso: string) => withWeekday(`${iso.slice(5, 7)}.${iso.slice(8, 10)}`, iso);
   if (todo.start && todo.end) return todo.start === todo.end ? md(todo.start) : `${md(todo.start)} ~ ${md(todo.end)}`;
   return todo.due ? `${md(todo.due)} 마감` : '날짜 없음';
 }

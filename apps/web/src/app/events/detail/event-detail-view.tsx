@@ -44,6 +44,7 @@ import { tasksFromItems } from '../../task-board/task-board-model';
 import { TaskDetailDialog } from '../../task-board/task-detail-dialog';
 import type { EventListItemDto } from '@miceplans/contracts';
 import { setEventItems, setEventTab } from '../../ai-chat/event-context';
+import { withWeekday } from '../../../lib/weekday';
 
 /** 상단 '할 일' 카드 항목. local은 이 기기에 저장된 스케줄 하위 할 일이다. */
 type OpenTodo = { id: string; title: string; due?: string };
@@ -111,7 +112,7 @@ function Prop({ icon, label, children }: { icon: string; label: string; children
 
 /** 실제 행사 정보를 화면 표시 형식으로 바꾼다. */
 function toEventInfo(real: EventListItemDto): EventInfo {
-  const fmt = (d: string) => d.split('-').join('. ');
+  const fmt = (d: string) => withWeekday(d.split('-').join('. '), d);
   return {
     name: real.name,
     period: real.startDate === real.endDate ? fmt(real.startDate) : `${fmt(real.startDate)} – ${fmt(real.endDate)}`,
@@ -275,7 +276,9 @@ export function EventDetailView() {
   }, [schedule]);
   // 담당자·만든 사람 판정은 로그인 사용자 이름으로 한다. 최종 권한은 서버가 사용자 ID로 다시 검사한다.
   const myName = me.data?.name ?? '';
-  const access = useMemo(() => ({ me: myName, members: assignable, canEdit: canEditItems }), [myName, assignable, canEditItems]);
+  // Super Admin(대표)은 만든 사람·담당자 제한 없이 모든 항목을 수정·삭제·완료한다. 서버도 같은 규칙이다.
+  const isSuperAdmin = me.data?.role === 'super_admin';
+  const access = useMemo(() => ({ me: myName, members: assignable, canEdit: canEditItems, admin: isSuperAdmin }), [myName, assignable, canEditItems, isSuperAdmin]);
   // '할 일' 카드: 스케줄 아래의 할 일·하위 할 일 중 완료되지 않은 것을 마감일 순으로 보여 주고, 체크하면 완료 처리한다.
   // 스케줄 트리는 서버 항목(program → task → subtask)에서 만들어지므로 따로 서버 Task를 합치지 않는다.
   const openTodos = useMemo(() => {
@@ -290,7 +293,7 @@ export function EventDetailView() {
     return list.sort((a, b) => (a.due ?? '9999-12-31').localeCompare(b.due ?? '9999-12-31')).slice(0, 8);
   }, [schedule]);
   const completeTodo = (todo: OpenTodo) => {
-    const next = toggleItem(schedule, todo.id, access.me);
+    const next = toggleItem(schedule, todo.id, access.me, access.admin);
     if (next === schedule) toast.error('담당자나 만든 사람만 완료할 수 있습니다.');
     else setSchedule(next);
   };
