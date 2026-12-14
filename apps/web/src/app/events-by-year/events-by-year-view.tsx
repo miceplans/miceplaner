@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { StatusPill, ViewToggle } from '@miceplans/ui';
 import { useEventsList } from '../../lib/api/generated/endpoints';
 import type { EventListItemDto } from '@miceplans/contracts';
+import { withWeekday } from '../../lib/weekday';
 
 const A = '/assets/events-by-year';
 
@@ -28,7 +29,7 @@ function groupByYear(events: EventListItemDto[]): YearGroup[] {
     .sort((a, b) => b.year - a.year);
 }
 
-const fmtDate = (d: string) => d.split('-').join('. ');
+const fmtDate = (d: string) => withWeekday(d.split('-').join('. '), d);
 
 /** 불러오는 중·실패를 '행사 없음'과 구분해 보여 준다. */
 export function emptyMessage(q: { isPending: boolean; isError: boolean }) {

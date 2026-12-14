@@ -195,7 +195,7 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
         >
           <span className={`inline-block transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
         </button>
-        <Checkbox state={state} label={`${item.title} 완료 표시`} disabled={!mayToggleItem(access, item)} onClick={() => onChange((items) => toggleItem(items, item.id, me))} />
+        <Checkbox state={state} label={`${item.title} 완료 표시`} disabled={!mayToggleItem(access, item)} onClick={() => onChange((items) => toggleItem(items, item.id, me, access.admin))} />
         {showStatus && depth === 0 && (
           <span className={`flex w-[40px] shrink-0 items-center gap-[6px] text-sm ${status.tone}`}>
             <img alt="" src={`${A}/${status.dot}.svg`} className="size-[7px]" />
@@ -204,7 +204,7 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
         )}
         <EditableTitle
           title={item.title}
-          onSave={(title) => onChange((items) => renameItem(items, item.id, title, me))}
+          onSave={(title) => onChange((items) => renameItem(items, item.id, title, me, access.admin))}
           readOnly={!editable}
           className={`min-w-0 truncate text-base ${item.done ? 'text-fg-tertiary line-through' : depth === 0 ? 'font-medium text-fg' : 'text-fg'}`}
         />
@@ -235,7 +235,7 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
                 setConfirming(true);
                 return;
               }
-              onChange((items) => setWorkflowStatus(items, item.id, next as NonNullable<CheckItem['workflowStatus']>, me));
+              onChange((items) => setWorkflowStatus(items, item.id, next as NonNullable<CheckItem['workflowStatus']>, me, access.admin));
             }}
             size="sm"
             className="w-[92px] shrink-0"
@@ -260,7 +260,7 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
           ×
         </button>}
         {item.date && <span className="whitespace-nowrap text-base text-fg-secondary">{item.date}</span>}
-        <AssigneeBadge item={item} onAssign={(a) => onChange((items) => assignItem(items, item.id, a, me))} />
+        <AssigneeBadge item={item} onAssign={(a) => onChange((items) => assignItem(items, item.id, a, me, access.admin))} />
       </div>
       {confirming && (
         <ConfirmDialog
@@ -268,7 +268,7 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
           body={hasChildren ? '하위 항목까지 모두 삭제되며 복구할 수 없습니다.' : '삭제한 항목은 복구할 수 없습니다.'}
           onClose={() => setConfirming(false)}
           onConfirm={() => {
-            onChange((items) => removeItem(items, item.id, me));
+            onChange((items) => removeItem(items, item.id, me, access.admin));
             setConfirming(false);
           }}
         />
@@ -282,7 +282,7 @@ function Row({ item, depth, showStatus, onChange }: RowProps) {
             <li className="flex min-h-[36px] list-none items-center pr-[4px]" style={{ paddingLeft: (depth + 1) * 24 + 26 }}>
               <NewItemInput
                 placeholder="하위 할 일 입력 후 Enter"
-                onSubmit={(title) => { onChange((items) => addChild(items, item.id, title, me)); setAdding(false); }}
+                onSubmit={(title) => { onChange((items) => addChild(items, item.id, title, me, access.admin)); setAdding(false); }}
                 onCancel={() => setAdding(false)}
               />
             </li>

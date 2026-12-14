@@ -1,4 +1,5 @@
 import type { EventItemDto } from '../../lib/api/generated/model';
+import { withWeekday } from '../../lib/weekday';
 
 /** 칸반 열. 상태값 자체가 열 ID가 된다. */
 export const ITEM_STATUSES = ['할 일', '진행 중', '검토 대기', '보류', '취소', '완료'] as const;
@@ -27,11 +28,11 @@ export function avatarTone(name: string): string {
   return AVATAR_TONES[h % AVATAR_TONES.length]!;
 }
 
-/** 저장 형식은 yyyy-mm-dd. 화면에는 MM.DD로 표시. */
-export const fmtDue = (due: string | null) => (due ? `${due.slice(5, 7)}.${due.slice(8, 10)}` : '-');
+/** 저장 형식은 yyyy-mm-dd. 화면에는 MM.DD (요일)로 표시. */
+export const fmtDue = (due: string | null) => (due ? withWeekday(`${due.slice(5, 7)}.${due.slice(8, 10)}`, due) : '-');
 
-/** 상세 창의 날짜 표시. YYYY.MM.DD */
-export const fmtFullDate = (date: string) => date.replaceAll('-', '.');
+/** 상세 창의 날짜 표시. YYYY.MM.DD (요일) */
+export const fmtFullDate = (date: string) => withWeekday(date.replaceAll('-', '.'), date);
 export const fmtPeriod = (start: string, end: string) =>
   start === end ? fmtFullDate(start) : `${fmtFullDate(start)} ~ ${fmtFullDate(end)}`;
 

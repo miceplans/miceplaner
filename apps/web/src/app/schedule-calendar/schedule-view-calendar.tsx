@@ -11,7 +11,6 @@ import { dueAsBar, isCalendarScoped, itemRange } from './calendar-items';
 import { PersonalTodoDialog } from './personal-todo-dialog';
 import { useScheduleNoteStore } from './schedule-note-store';
 
-const LS_TODOS = 'miceplans:schedule-calendar:todo';
 const LS_CURSOR = 'miceplans.schedule-calendar.cursor';
 
 type Cursor = { year: number; month: number };
@@ -32,8 +31,6 @@ function decodeCursor(raw: unknown): Cursor {
   return thisMonth();
 }
 
-/** 내 할 일 표시 여부. 저장값이 없거나 깨지면 표시한다. */
-const todosOnStore = createPersistedStore<boolean>({ key: LS_TODOS, fallback: true, decode: (raw) => raw !== false });
 const cursorStore = createPersistedStore<Cursor>({ key: LS_CURSOR, fallback: thisMonth(), decode: decodeCursor });
 
 /**
@@ -59,7 +56,6 @@ export function ScheduleViewCalendar({
   gridGap?: number;
   padX?: number;
 }) {
-  const [todosOn, setTodosOn] = usePersisted(todosOnStore);
   const me = useGetMe({ query: { enabled: getToken() !== null, staleTime: Infinity } });
   const peekMembers = me.data?.name ? [me.data.name] : [];
   const peekStore = useScheduleNoteStore();
@@ -73,9 +69,9 @@ export function ScheduleViewCalendar({
   const { myTasks, eventItems } = useEventItemsCalendar(me.data?.id ?? null, memberOnly);
   const [managing, setManaging] = useState(false);
   const todos = useMemo(() => {
-    const list = todosOn ? [...personalTodos.todos, ...myTasks] : EMPTY_TODOS;
+    const list = [...personalTodos.todos, ...myTasks];
     return dashboard ? list.map(dueAsBar) : list;
-  }, [todosOn, personalTodos.todos, myTasks, dashboard]);
+  }, [personalTodos.todos, myTasks, dashboard]);
   // 행사 기간을 달력에 막대로 보여 준다. 할 일과 같은 행사 목록 캐시를 쓴다.
   // 대시보드는 공개 행사와 내가 멤버인 행사만 보이고, 그 행사의 스케줄·할 일을 함께 그린다.
   const eventsQuery = useEventsList(undefined, { query: { enabled: getToken() !== null } });
@@ -127,27 +123,11 @@ export function ScheduleViewCalendar({
         onMonthChange={setCursor}
         peekMembers={peekMembers}
         peekStore={peekStore}
-        headerAddon={
-          <>
-            <button
-              type="button"
-              aria-pressed={todosOn}
-              onClick={() => setTodosOn((v) => !v)}
-              className={`ml-[6px] flex h-[32px] items-center gap-[7px] rounded-sm border border-solid px-[10px] text-sm font-medium ${
-                todosOn ? 'border-brand bg-brand-tint text-brand' : 'border-border bg-surface text-fg-secondary hover:bg-surface-muted'
-              }`}
-            >
-              내 할 일 표시
-            </button>
-            {manageButton}
-          </>
-        }
+        headerAddon={manageButton}
       />
     </>
   );
 }
-
-const EMPTY_TODOS: PersonalTodo[] = [];
 
 /**
  * 모든 행사의 서버 항목(event_items)을 받아 캘린더용 두 목록으로 나눈다. 할 일 보드와 같은 쿼리 키를 써서 캐시를 공유한다.

@@ -302,8 +302,8 @@ export function TaskBoard() {
                 task={t}
                 dim={c.done || c.cancelled}
                 strike={c.cancelled}
-                canEdit={t.createdById === meId}
-                canComplete={t.assigneeId === meId && !c.done && !c.cancelled}
+                canEdit={isSuperAdmin || t.createdById === meId}
+                canComplete={(isSuperAdmin || t.assigneeId === meId) && !c.done && !c.cancelled}
                 onOpen={() => setDialog({ mode: 'view', taskId: t.id })}
                 onEdit={() => openEdit(t.id)}
                 onComplete={() => completeTask(t.id)}
@@ -357,8 +357,8 @@ export function TaskBoard() {
         <TaskDetailDialog
           task={viewTarget}
           event={eventList.find((e) => e.id === viewTarget.eventId)}
-          canEdit={viewTarget.createdById === meId}
-          canComplete={viewTarget.assigneeId === meId && viewTarget.status !== '완료' && viewTarget.status !== '취소'}
+          canEdit={isSuperAdmin || viewTarget.createdById === meId}
+          canComplete={(isSuperAdmin || viewTarget.assigneeId === meId) && viewTarget.status !== '완료' && viewTarget.status !== '취소'}
           onEdit={() => openEdit(viewTarget.id)}
           onComplete={() => completeTask(viewTarget.id)}
           onDelete={() => {

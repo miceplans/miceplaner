@@ -5,7 +5,7 @@ import {
 import {
   assignItem, createItem, eventRole, getEvent, getItem, listItems, rescheduleItem, setClientVisible, softDeleteItem, updateItem, withContext,
 } from '@miceplans/db';
-import { canEditEventItems } from '@miceplans/domain';
+import { bypassesItemOwnership, canEditEventItems } from '@miceplans/domain';
 import type { Pool, PoolClient } from '@miceplans/db';
 import { AuthUser, requireInternal } from '../common/auth';
 import { assertFound, assertOk, mapDbError, versionConflictError } from '../common/http';
@@ -53,13 +53,13 @@ export class ItemsService {
     return eventItemDto.parse(assertFound(row, '항목'));
   }
 
-  /** 제목·설명·파트·상태·시작일은 마지막 저장 우선. 완료 처리는 담당자(없으면 만든 사람)만 한다 (명세 3.1). */
+  /** 제목·설명·파트·상태·시작일은 마지막 저장 우선. 완료 처리는 담당자(없으면 만든 사람)와 Super Admin만 한다 (명세 3.1). */
   async update(user: AuthUser, itemId: string, patch: UpdateItemBody) {
     requireInternal(user);
     const row = await this.run(user, async (db) => {
       const item = assertFound(await getItem(db, itemId), '항목');
       await this.requireEditor(db, item.eventId);
-      if (patch.status === '완료') {
+      if (patch.status === '완료' && !bypassesItemOwnership(user.role)) {
         const closer = item.assigneeId ?? item.createdBy;
         if (closer !== user.userId) throw new ForbiddenException('[403] 완료 처리는 담당자만 할 수 있습니다.');
       }

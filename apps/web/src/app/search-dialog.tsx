@@ -5,6 +5,7 @@ import { Dialog, Input } from '@miceplans/ui';
 import { ApiError, getToken } from '../lib/api';
 import { useEventsList, useKnowledgeSearch } from '../lib/api/generated/endpoints';
 import { searchEvents } from './search-events';
+import { withWeekday } from '../lib/weekday';
 
 /** 입력이 멈춘 뒤에만 문서 검색 API를 부른다. */
 const SEARCH_DELAY = 300;
@@ -82,7 +83,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
                 <a key={e.id} data-hit href={`/events/detail?id=${e.id}`} className={ROW}>
                   <span className="truncate text-base font-medium text-fg">{e.name}</span>
                   <span className="truncate text-xs text-fg-secondary">
-                    {[e.startDate === e.endDate ? e.startDate : `${e.startDate} – ${e.endDate}`, e.clientName, e.place].filter(Boolean).join(' · ')}
+                    {[e.startDate === e.endDate ? withWeekday(e.startDate, e.startDate) : `${withWeekday(e.startDate, e.startDate)} – ${withWeekday(e.endDate, e.endDate)}`, e.clientName, e.place].filter(Boolean).join(' · ')}
                   </span>
                 </a>
               ))}

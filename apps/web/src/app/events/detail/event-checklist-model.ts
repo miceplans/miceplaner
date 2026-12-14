@@ -25,20 +25,24 @@ export type CheckItem = {
 };
 
 /** 현재 사용자와 담당자로 지정할 수 있는 행사 인력. 목록 컴포넌트가 권한 판정에 쓴다. */
-/** canEdit: 행사 항목 편집 권한(행사 멤버·Super Admin). 없으면 추가·수정·완료 버튼을 모두 감춘다. */
-export type ItemAccess = { me: string; members: string[]; canEdit?: boolean };
+/**
+ * canEdit: 행사 항목 편집 권한(행사 멤버·Super Admin). 없으면 추가·수정·완료 버튼을 모두 감춘다.
+ * admin: Super Admin(대표). 만든 사람·담당자 제한 없이 모든 항목을 수정·삭제·완료한다.
+ */
+export type ItemAccess = { me: string; members: string[]; canEdit?: boolean; admin?: boolean };
 
 /** 행사 편집 권한과 항목별 규칙(만든 사람 수정·담당자 완료)을 함께 본다. */
-export const mayEditItem = (access: ItemAccess, item: CheckItem): boolean => access.canEdit !== false && canEditItem(item, access.me);
-export const mayToggleItem = (access: ItemAccess, item: CheckItem): boolean => access.canEdit !== false && canToggleItem(item, access.me);
+export const mayEditItem = (access: ItemAccess, item: CheckItem): boolean => access.canEdit !== false && canEditItem(item, access.me, access.admin);
+export const mayToggleItem = (access: ItemAccess, item: CheckItem): boolean => access.canEdit !== false && canToggleItem(item, access.me, access.admin);
 
-/** 만든 사람 기록이 없는 기존 항목은 제한 없이 수정할 수 있다. */
-export function canEditItem(item: CheckItem, me: string): boolean {
-  return !item.createdBy || item.createdBy === me;
+/** 만든 사람 기록이 없는 기존 항목은 제한 없이 수정할 수 있다. Super Admin(admin)은 모든 항목을 수정할 수 있다. */
+export function canEditItem(item: CheckItem, me: string, admin = false): boolean {
+  return admin || !item.createdBy || item.createdBy === me;
 }
 
-/** 담당자가 있으면 담당자만, 없으면 만든 사람이 완료할 수 있다. 하위 항목이 함께 바뀌므로 모두 통과해야 한다. */
-export function canToggleItem(item: CheckItem, me: string): boolean {
+/** 담당자가 있으면 담당자만, 없으면 만든 사람이 완료할 수 있다. 하위 항목이 함께 바뀌므로 모두 통과해야 한다. Super Admin은 제한이 없다. */
+export function canToggleItem(item: CheckItem, me: string, admin = false): boolean {
+  if (admin) return true;
   const own = item.assignee ? item.assignee === me : canEditItem(item, me);
   return own && (item.children ?? []).every((c) => canToggleItem(c, me));
 }
@@ -109,15 +113,15 @@ function findItem(items: CheckItem[], id: string): CheckItem | undefined {
 }
 
 /** 아래 변경 함수는 UI와 별개로 권한이 없으면 목록을 그대로 돌려준다. */
-export function toggleItem(items: CheckItem[], id: string, me: string): CheckItem[] {
+export function toggleItem(items: CheckItem[], id: string, me: string, admin = false): CheckItem[] {
   const target = findItem(items, id);
-  if (!target || !canToggleItem(target, me)) return items;
+  if (!target || !canToggleItem(target, me, admin)) return items;
   return mapTree(items, id, (item) => setAll(item, !item.done)).map(normalize);
 }
 
-export function addChild(items: CheckItem[], parentId: string, title: string, createdBy: string): CheckItem[] {
+export function addChild(items: CheckItem[], parentId: string, title: string, createdBy: string, admin = false): CheckItem[] {
   const parent = findItem(items, parentId);
-  if (!parent || !canEditItem(parent, createdBy)) return items;
+  if (!parent || !canEditItem(parent, createdBy, admin)) return items;
   const child: CheckItem = { id: crypto.randomUUID(), title, done: false, createdBy };
   return mapTree(items, parentId, (item) => ({ ...item, children: [...(item.children ?? []), child] })).map(normalize);
 }
@@ -136,21 +140,21 @@ export function addRoot(items: CheckItem[], title: string, createdBy?: string, d
   }];
 }
 
-export function assignItem(items: CheckItem[], id: string, assignee: string | undefined, me: string): CheckItem[] {
+export function assignItem(items: CheckItem[], id: string, assignee: string | undefined, me: string, admin = false): CheckItem[] {
   const target = findItem(items, id);
-  if (!target || !canEditItem(target, me)) return items;
+  if (!target || !canEditItem(target, me, admin)) return items;
   return mapTree(items, id, (item) => ({ ...item, assignee, owner: assignee?.slice(0, 1) }));
 }
 
-export function renameItem(items: CheckItem[], id: string, title: string, me: string): CheckItem[] {
+export function renameItem(items: CheckItem[], id: string, title: string, me: string, admin = false): CheckItem[] {
   const target = findItem(items, id);
-  if (!target || !canEditItem(target, me)) return items;
+  if (!target || !canEditItem(target, me, admin)) return items;
   return mapTree(items, id, (item) => ({ ...item, title }));
 }
 
-export function setWorkflowStatus(items: CheckItem[], id: string, status: NonNullable<CheckItem['workflowStatus']>, me: string): CheckItem[] {
+export function setWorkflowStatus(items: CheckItem[], id: string, status: NonNullable<CheckItem['workflowStatus']>, me: string, admin = false): CheckItem[] {
   const target = findItem(items, id);
-  if (!target || !canEditItem(target, me)) return items;
+  if (!target || !canEditItem(target, me, admin)) return items;
   return mapTree(items, id, (item) => ({
     ...item,
     workflowStatus: status,
@@ -166,8 +170,8 @@ function removeNode(items: CheckItem[], id: string): CheckItem[] {
     .map(normalize);
 }
 
-export function removeItem(items: CheckItem[], id: string, me: string): CheckItem[] {
+export function removeItem(items: CheckItem[], id: string, me: string, admin = false): CheckItem[] {
   const target = findItem(items, id);
-  if (!target || !canEditItem(target, me)) return items;
+  if (!target || !canEditItem(target, me, admin)) return items;
   return removeNode(items, id);
 }
