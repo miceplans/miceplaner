@@ -20,6 +20,9 @@ jobs:
             rust_target: x86_64-pc-windows-msvc
           - arch: arm64
             rust_target: aarch64-pc-windows-msvc
+          # 32비트 Windows에서는 x64·ARM64 앱이 모두 실행되지 않는다.
+          - arch: x86
+            rust_target: i686-pc-windows-msvc
     steps:
       - uses: actions/checkout@v4
 
