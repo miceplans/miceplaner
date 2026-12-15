@@ -221,6 +221,9 @@ export function EventDetailView() {
   const part: PartFilter = '전체';
   const [filter, setFilter] = useState<ItemFilter>(DEFAULT_FILTER);
   const isMember = myRole !== null;
+  // Super Admin(대표)은 멤버가 아니어도 인력 탭에서 멤버를 관리한다.
+  const isSuperAdmin = me.data?.role === 'super_admin';
+  const showMemberTabs = isMember || isSuperAdmin;
   // 서버(can_edit_event_items)와 같은 기준: 행사 멤버 또는 Super Admin.
   const canEditItems = roleResolved && canEditEventItems(eventRole);
   // AI 에이전트가 사용자가 보고 있는 탭을 맥락으로 쓰게 한다.
@@ -228,7 +231,7 @@ export function EventDetailView() {
     setEventTab(tab);
     return () => setEventTab(undefined);
   }, [tab]);
-  const visibleTabs = isMember ? tabs : tabs.filter((t) => !(MEMBER_TABS as readonly string[]).includes(t));
+  const visibleTabs = showMemberTabs ? tabs : tabs.filter((t) => !(MEMBER_TABS as readonly string[]).includes(t));
   const myTeam = me.data?.team;
   useEffect(() => {
     const next: Team = myTeam === DESIGN_TEAM ? 'design' : 'planning';
@@ -242,8 +245,8 @@ export function EventDetailView() {
   }, [myTeam]);
   // 멤버 탭을 보고 있을 때 권한이 사라지면 기본 탭으로 돌아간다.
   useEffect(() => {
-    if (!isMember && tab === '인력') setTab(DEFAULT_TAB[team]);
-  }, [isMember, tab, team]);
+    if (!showMemberTabs && tab === '인력') setTab(DEFAULT_TAB[team]);
+  }, [showMemberTabs, tab, team]);
   // 현재 탭이 보이는 탭 목록에 없으면(탭 이름 변경 직후 등) 기본 탭으로 돌아간다.
   useEffect(() => {
     if (!(visibleTabs as readonly string[]).includes(tab)) setTab(DEFAULT_TAB[team]);
@@ -277,7 +280,6 @@ export function EventDetailView() {
   // 담당자·만든 사람 판정은 로그인 사용자 이름으로 한다. 최종 권한은 서버가 사용자 ID로 다시 검사한다.
   const myName = me.data?.name ?? '';
   // Super Admin(대표)은 만든 사람·담당자 제한 없이 모든 항목을 수정·삭제·완료한다. 서버도 같은 규칙이다.
-  const isSuperAdmin = me.data?.role === 'super_admin';
   const access = useMemo(() => ({ me: myName, members: assignable, canEdit: canEditItems, admin: isSuperAdmin }), [myName, assignable, canEditItems, isSuperAdmin]);
   // '할 일' 카드: 스케줄 아래의 할 일·하위 할 일 중 완료되지 않은 것을 마감일 순으로 보여 주고, 체크하면 완료 처리한다.
   // 스케줄 트리는 서버 항목(program → task → subtask)에서 만들어지므로 따로 서버 Task를 합치지 않는다.
@@ -465,7 +467,7 @@ export function EventDetailView() {
             <VideoSection eventId={eventId} />
           </div>
         )}
-        {tab === '인력' && isMember && (
+        {tab === '인력' && showMemberTabs && (
           <div className="mt-[16px] flex w-full flex-col gap-[12px]">
             <EventMembers eventId={eventId} />
           </div>
