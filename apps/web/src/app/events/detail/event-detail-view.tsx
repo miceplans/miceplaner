@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { canChangeEventPublicVisibility, canDeleteEvent, canEditEventItems, canManageMembers, dDayLabel, eventRoleOf } from '@miceplans/domain';
-import { Checkbox, ConfirmDialog, SegmentControl, StatusPill, TextTabs, Toggle, toast, type StatusKey } from '@miceplans/ui';
+import { Checkbox, ConfirmDialog, StatusPill, TextTabs, Toggle, toast, type StatusKey } from '@miceplans/ui';
 import { ItemAccessContext, ItemDetailContext } from './event-checklist';
 import { toggleItem, type CheckItem } from './event-checklist-model';
 import type { Invitee, InviteRole } from './invite-dialog';
 import type { Team } from './event-products-model';
-import { PART_FILTERS, type PartFilter } from './event-parts';
+import type { PartFilter } from './event-parts';
 import { getToken, ApiError } from '../../../lib/api';
 import { eventColor } from '../../../lib/event-color';
 import {
@@ -93,7 +93,6 @@ const TABS_BY_TEAM = {
 type TabName = (typeof TABS_BY_TEAM)['planning'][number];
 const MEMBER_TABS: TabName[] = ['인력'];
 const DEFAULT_TAB: Record<Team, TabName> = { planning: '스케줄', design: '스케줄' };
-const PART_OPTIONS = PART_FILTERS.map((p) => ({ value: p, label: p }));
 
 const CARD = 'rounded-xl bg-surface shadow-card';
 
@@ -218,7 +217,8 @@ export function EventDetailView() {
   const [team, setTeam] = useState<Team>('planning');
   const [tab, setTab] = useState<TabName>(DEFAULT_TAB.planning);
   const tabs = TABS_BY_TEAM[team];
-  const [part, setPart] = useState<PartFilter>('전체');
+  // 파트 필터 UI는 없앴다. 하위 표·목록은 항상 전체 파트를 보여 준다.
+  const part: PartFilter = '전체';
   const [filter, setFilter] = useState<ItemFilter>(DEFAULT_FILTER);
   const isMember = myRole !== null;
   // 서버(can_edit_event_items)와 같은 기준: 행사 멤버 또는 Super Admin.
@@ -434,11 +434,6 @@ export function EventDetailView() {
               <BudgetCell eventId={real.id} budget={real.budget} canEdit={canEditItems} />
             </Prop>
           )}
-        </div>
-
-        <div className="flex w-full items-center gap-[10px] pb-[4px]">
-          <span className="text-sm font-medium text-fg-secondary">파트</span>
-          <SegmentControl options={PART_OPTIONS} value={part} onChange={setPart} size="sm" />
         </div>
 
         {team === 'design' && (
