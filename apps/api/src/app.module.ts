@@ -14,6 +14,7 @@ import { ImportModule } from './import/import.module';
 import { ItemsModule } from './items/items.module';
 import { KnowledgeModule } from './knowledge/knowledge.module';
 import { LeaveModule } from './leave/leave.module';
+import { McpModule } from './mcp/mcp.module';
 import { NoticesModule } from './notices/notices.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PortalModule } from './portal/portal.module';
@@ -45,6 +46,7 @@ class HealthController {
     DocsModule,
     KnowledgeModule,
     AiModule,
+    McpModule,
     DirectoryModule,
     ImportModule,
     ScheduleNotesModule,

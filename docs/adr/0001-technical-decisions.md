@@ -156,6 +156,7 @@ packages/
 | Yjs와 Hocuspocus | 동시 편집과 presence를 제공 | 소프트 락, 외부 협업 SaaS |
 | Yjs 원본과 Markdown 파생본 | 서식 손실 없는 편집 원본과 검색 친화 파생본을 분리 | Markdown 원본 저장 |
 | 제안만 하는 AI | 행사 운영의 잘못된 자동 변경 비용을 제한 | 자동 실행 AI |
+| 외부 에이전트용 MCP를 API 안의 상태 없는 `POST /mcp`로 직접 구현 (2026-12-14) | 기존 서버리스 API 함수에 붙어 월 고정비가 없고, 세션 저장소·SSE 연결 없이 요청 한 번으로 끝난다. 도구만 제공하므로 처리할 메서드가 4개뿐이라 SDK 없이 Zod 계약으로 충분하며 함수 번들·콜드 스타트가 늘지 않는다. 도구 구현·RLS·비식별화를 웹 AI 질의와 공유한다 | 별도 상시 MCP 서버, `@modelcontextprotocol/sdk`(express·hono 등 의존성 포함), 세션형 Streamable HTTP |
 | AWS S3 | 상시 프로세스(worker 등)를 이미 AWS EC2에서 운영하므로 같은 계정·CDK 스택에서 권한(인스턴스 역할·버킷 정책)을 관리하고, 월 고정비 없이 사용량(저장 GB·요청·전송)만 과금된다. 업로드 상한이 4MB이고 gzip으로 저장해 용량·전송 비용이 작다 | Supabase Storage(별도 S3 접근 키 관리, Pro 플랜 의존), Cloudflare R2(전송 비용이 커지면 재검토) |
 
 ## 재검토 조건

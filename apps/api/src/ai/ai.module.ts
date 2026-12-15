@@ -17,5 +17,7 @@ import { ProposalsService } from './proposals.service';
     // 설정이 없으면 null이고 AI 질의는 503이다. 자격 증명은 서버 런타임에서만 읽는다.
     { provide: LLM_CLIENT, useFactory: () => (config.llm ? createLlmClient(config.llm) : null) },
   ],
+  // 외부 에이전트용 MCP(McpModule)가 같은 도구 구현을 쓴다.
+  exports: [AiService],
 })
 export class AiModule {}

@@ -26,6 +26,7 @@ HIWORKS_MAIL_DOMAIN=<company-domain>
 # 선택: 기본값을 바꿀 때만 둔다.
 # ENABLE_API_DOCS=false        # 운영에서 Swagger(/docs, /docs-json)는 기본으로 닫힌다. 꼭 필요할 때만 true
 # AI_REQUESTS_PER_MINUTE=20    # 사용자당 분당 AI 질의 한도(PostgreSQL 카운터라 인스턴스 사이에서 공유)
+# MCP_REQUESTS_PER_MINUTE=60   # 외부 에이전트(MCP, POST /mcp)의 사용자당 분당 도구 호출 한도
 # AI_CHAT_DEADLINE_MS=50000    # AI 질의 SSE 전체 마감. Vercel 함수 최대 실행 시간(60초)보다 짧게 둔다
 ```
 
