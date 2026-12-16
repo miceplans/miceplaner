@@ -29,6 +29,9 @@ API 서버의 `WEB_ORIGIN`에는 `tauri://localhost,http://tauri.localhost`를 �
 - Mac (Apple Silicon: M1 이후): https://github.com/miceplans/miceplaner/releases/latest/download/MICEPLANNER-Mac.dmg
 - Windows (일반 PC): https://github.com/miceplans/miceplaner/releases/latest/download/MICEPLANNER-Windows-setup.exe
 - Windows (ARM PC): https://github.com/miceplans/miceplaner/releases/latest/download/MICEPLANNER-Windows-ARM-setup.exe
+- Windows (32비트 PC): https://github.com/miceplans/miceplaner/releases/latest/download/MICEPLANNER-Windows-32bit-setup.exe
+
+Windows에서 어떤 파일을 받을지는 **설정 → 시스템 → 정보 → 시스템 종류**로 확인한다. "32비트 운영 체제"면 32비트, "ARM 기반 프로세서"면 ARM, 그 밖의 64비트는 일반 PC용을 받는다. 맞지 않는 파일도 설치는 되지만 실행할 때 "이 앱은 사용 중인 PC에서 실행할 수 없습니다"가 나온다.
 
 Intel Mac은 배포하지 않는다.
 

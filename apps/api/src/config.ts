@@ -94,6 +94,11 @@ export const config = {
     const configured = Number(process.env.AI_REQUESTS_PER_MINUTE);
     return Number.isInteger(configured) && configured > 0 ? configured : 20;
   },
+  /** 외부 에이전트(MCP)의 사용자당 분당 도구 호출 한도. LLM 비용은 없고 검색·DB 부하를 묶는다. 카운터는 hit_rate_limit을 공유한다. */
+  get mcpRequestsPerMinute(): number {
+    const configured = Number(process.env.MCP_REQUESTS_PER_MINUTE);
+    return Number.isInteger(configured) && configured > 0 ? configured : 60;
+  },
   /**
    * AI 질의 SSE 전체 마감(ms). Vercel 함수 최대 실행 시간(60초)에 잘리기 전에 LLM 호출을 중단하고 error 이벤트로 끝낸다.
    * 호출 로그 저장 시간을 남기도록 기본값은 50초다.

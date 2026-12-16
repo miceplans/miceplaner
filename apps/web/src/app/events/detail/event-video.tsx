@@ -12,17 +12,29 @@ type VideoSpec = {
   led: string; // LED 크기 및 피치 크기
   resolution: string; // 해상도
   videoType: VideoType; // 영상 종류
+  link: string; // 초안·최종본 영상 링크(선택, 빈 문자열 = 없음)
 };
 
-type VideoForm = { led: string; resolution: string; videoType: string };
+type VideoForm = { led: string; resolution: string; videoType: string; link: string };
 
-const EMPTY_FORM: VideoForm = { led: '', resolution: '', videoType: '' };
+const EMPTY_FORM: VideoForm = { led: '', resolution: '', videoType: '', link: '' };
+
+/** 영상 링크는 http(s) 주소만 받는다. */
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 function decodeSpec(raw: unknown): VideoSpec | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { led, resolution, videoType } = raw as Record<string, unknown>;
+  const { led, resolution, videoType, link } = raw as Record<string, unknown>;
   if (typeof led !== 'string' || typeof resolution !== 'string' || typeof videoType !== 'string') return null;
-  return { led, resolution, videoType: videoType as VideoType };
+  // 링크가 추가되기 전에 저장한 사양은 링크 없이 읽는다.
+  return { led, resolution, videoType: videoType as VideoType, link: typeof link === 'string' ? link : '' };
 }
 
 /** 서버 연결 전까지 영상 사양은 행사별로 브라우저에 저장한다. */
@@ -38,12 +50,12 @@ function Required() {
   return <span className="text-brand">*</span>;
 }
 
-/** 영상 사양: LED 크기·피치, 해상도, 영상 종류를 입력한다. 모든 항목은 필수다. */
+/** 영상 사양: LED 크기·피치, 해상도, 영상 종류(필수)와 초안·최종본 영상 링크(선택)를 입력한다. */
 export function VideoSection({ eventId }: { eventId: string }) {
   const [saved, setSaved, loaded] = usePersisted(videoStoreOf(eventId));
   const [form, setForm] = useState<VideoForm>(EMPTY_FORM);
   const [editing, setEditing] = useState(true);
-  const [errors, setErrors] = useState<{ led: boolean; resolution: boolean; videoType: boolean }>({ led: false, resolution: false, videoType: false });
+  const [errors, setErrors] = useState<{ led: boolean; resolution: boolean; videoType: boolean; link: boolean }>({ led: false, resolution: false, videoType: false, link: false });
 
   // 저장값을 읽은 뒤, 그리고 행사가 바뀌거나 저장값이 갱신되면 양식을 저장값에 맞춘다.
   useEffect(() => {
@@ -55,13 +67,18 @@ export function VideoSection({ eventId }: { eventId: string }) {
   const patch = (p: Partial<VideoForm>) => setForm((f) => ({ ...f, ...p }));
 
   const save = () => {
-    const next = { led: !form.led.trim(), resolution: !form.resolution.trim(), videoType: !form.videoType };
+    const link = form.link.trim();
+    const next = { led: !form.led.trim(), resolution: !form.resolution.trim(), videoType: !form.videoType, link: link !== '' && !isHttpUrl(link) };
     setErrors(next);
     if (next.led || next.resolution || next.videoType) {
       toast.error('[400] 필수 항목을 모두 입력해 주세요.');
       return;
     }
-    setSaved({ led: form.led.trim(), resolution: form.resolution.trim(), videoType: form.videoType as VideoType });
+    if (next.link) {
+      toast.error('[400] 영상 링크는 http:// 또는 https://로 시작하는 주소로 입력해 주세요.');
+      return;
+    }
+    setSaved({ led: form.led.trim(), resolution: form.resolution.trim(), videoType: form.videoType as VideoType, link });
     setEditing(false);
   };
 
@@ -69,11 +86,12 @@ export function VideoSection({ eventId }: { eventId: string }) {
     <section className="flex w-full flex-col gap-[12px]">
       <h2 className="m-0 text-lg font-semibold text-black">영상</h2>
       <div className="overflow-x-auto">
-        <div className="flex min-w-[900px] flex-col">
+        <div className="flex min-w-[1220px] flex-col">
           <div className={`flex items-center gap-[12px] rounded-t-lg px-[14px] py-[8px] ${HEAD}`}>
             <span className={`${CELL} w-[280px]`}>LED 크기 및 피치 크기 <Required /></span>
             <span className={`${CELL} w-[180px]`}>해상도 <Required /></span>
             <span className={`${CELL} w-[220px]`}>영상 종류 <Required /></span>
+            <span className={`${CELL} w-[320px]`}>영상 링크</span>
             <span className="flex-1" />
           </div>
           <div className={`flex items-center gap-[12px] rounded-b-lg border border-solid bg-surface px-[14px] py-[10px] ${LINE}`}>
@@ -112,6 +130,16 @@ export function VideoSection({ eventId }: { eventId: string }) {
                     </option>
                   ))}
                 </Select>
+                <Input
+                  aria-label="영상 링크"
+                  type="url"
+                  value={form.link}
+                  onChange={(e) => patch({ link: e.target.value })}
+                  placeholder="유튜브·비메오·구글 드라이브 등 초안·최종본 링크"
+                  size="lg"
+                  invalid={errors.link}
+                  className="w-[320px]"
+                />
                 <span className="flex-1" />
                 <button type="button" onClick={save} className="flex h-[40px] shrink-0 items-center rounded-lg bg-brand px-[16px] text-[15px] font-semibold text-fg-inverse">
                   저장
@@ -123,6 +151,15 @@ export function VideoSection({ eventId }: { eventId: string }) {
                   <span className={`${CELL} w-[280px]`}><span title={saved.led} className="truncate">{saved.led}</span></span>
                   <span className={`${CELL} w-[180px]`}><span title={saved.resolution} className="truncate">{saved.resolution}</span></span>
                   <span className={`${CELL} w-[220px]`}><span title={saved.videoType} className="truncate">{saved.videoType}</span></span>
+                  <span className={`${CELL} w-[320px]`}>
+                    {saved.link ? (
+                      <a href={saved.link} target="_blank" rel="noopener noreferrer" title={saved.link} className="truncate text-brand underline">
+                        {saved.link}
+                      </a>
+                    ) : (
+                      <span className="text-fg-tertiary">-</span>
+                    )}
+                  </span>
                   <span className="flex-1" />
                   <button
                     type="button"

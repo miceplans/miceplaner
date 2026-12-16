@@ -1,6 +1,6 @@
 import { ForbiddenException, HttpException, HttpStatus, Inject, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import {
-  PROPOSAL_PAYLOADS, proposalDto, type AgentToolName, type ChatBody, type ChatEvent, type SearchHitDto,
+  PROPOSAL_PAYLOADS, proposalDto, type AgentToolName, type ChatBody, type ChatEvent, type ProposalDto, type SearchHitDto,
 } from '@miceplans/contracts';
 import { PARENT_KIND, canQueryAi } from '@miceplans/domain';
 import { PersonNameMasker, runAgent, systemPrompt, ToolError, type ChatMsg, type LlmClient, type ToolHandlers } from '@miceplans/ai';
@@ -66,8 +66,7 @@ export class AiService {
     const deadline = AbortSignal.timeout(config.aiChatDeadlineMs);
     const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
     const sources = new Map<string, Pick<SearchHitDto, 'docId' | 'title' | 'heading' | 'snippet'>>();
-    const people = await this.run(user, (db) => listUsers(db));
-    const masker = new PersonNameMasker([...people.map((person) => person.name), user.name]);
+    const masker = await this.createMasker(user);
     const restore = masker.createStreamRestorer();
     const eventId = body.eventId;
     const current = eventId ? await this.run(user, (db) => getEvent(db, eventId)) : undefined;
@@ -84,7 +83,7 @@ export class AiService {
       }) },
       ...body.messages.filter((message) => message.content).map((message) => ({ ...message, content: masker.redactText(message.content) })),
     ];
-    const handlers = this.handlers(user, sources, send, masker);
+    const handlers = this.toolHandlers(user, masker, { sources, onProposal: (proposal) => send({ type: 'proposal', proposal }) });
     let result: Awaited<ReturnType<typeof runAgent>> | undefined;
     let failure: string | null = null;
     try {
@@ -139,7 +138,22 @@ export class AiService {
     return withContext(this.pool, user, fn);
   }
 
-  private handlers(user: AuthUser, sources: Map<string, Pick<SearchHitDto, 'docId' | 'title' | 'heading' | 'snippet'>>, send: (e: ChatEvent) => void, masker: PersonNameMasker): ToolHandlers {
+  /** 사용자 이름·명단을 반영한 비식별화 도구. 웹 질의와 MCP가 같은 규칙으로 이름을 토큰화한다. */
+  async createMasker(user: AuthUser): Promise<PersonNameMasker> {
+    const people = await this.run(user, (db) => listUsers(db));
+    return new PersonNameMasker([...people.map((person) => person.name), user.name]);
+  }
+
+  /**
+   * 에이전트 도구 구현. 모두 호출한 사용자의 RLS 컨텍스트에서 실행되고, 결과는 masker로 이름·예산을 가린 뒤 돌려준다.
+   * 웹 질의(`/ai/chat`)와 외부 에이전트용 MCP(`/mcp`)가 함께 쓴다.
+   */
+  toolHandlers(
+    user: AuthUser,
+    masker: PersonNameMasker,
+    hooks: { sources?: Map<string, Pick<SearchHitDto, 'docId' | 'title' | 'heading' | 'snippet'>>; onProposal?: (proposal: ProposalDto) => void } = {},
+  ): ToolHandlers {
+    const sources = hooks.sources ?? new Map<string, Pick<SearchHitDto, 'docId' | 'title' | 'heading' | 'snippet'>>();
     const propose = async <K extends keyof typeof PROPOSAL_PAYLOADS>(kind: K, eventId: string, summary: string, payload: unknown) => {
       const row = await this.run(user, (db) => insertProposal(db, user.userId, {
         eventId,
@@ -147,7 +161,7 @@ export class AiService {
         summary: masker.restoreText(summary),
         payload: PROPOSAL_PAYLOADS[kind].parse(masker.restore(payload)),
       }));
-      send({ type: 'proposal', proposal: proposalDto.parse(row) });
+      hooks.onProposal?.(proposalDto.parse(row));
       return { proposalId: row.id, status: 'pending' as const, note: PROPOSAL_NOTE };
     };
     const tools: { [K in AgentToolName]: ToolHandlers[K] } = {

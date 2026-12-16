@@ -1,0 +1,159 @@
+import 'reflect-metadata';
+import { SignJWT } from 'jose';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { connectTestAdmin, type TestAdmin } from '@miceplans/db/testing';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../src/app.module';
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const U = { pm: id(3011), member: id(3012), client: id(3014), admin: id(3015), other: id(3016) };
+const NAMES = { pm: '김기획', member: '이멤버', client: '고객', admin: '관리자', other: '박타행사' } as const;
+const EVENT = id(3101);
+const OTHER_EVENT = id(3102);
+const CO = id(3201);
+const PROGRAM = id(3301);
+
+let app: INestApplication;
+let admin: TestAdmin;
+const tokens: Record<string, string> = {};
+const secret = () => new TextEncoder().encode(process.env.JWT_SECRET);
+const sign = (sub: string, role: string) => new SignJWT({ role }).setProtectedHeader({ alg: 'HS256' }).setSubject(sub).sign(secret());
+const as = (user: keyof typeof U) => ({ Authorization: `Bearer ${tokens[user]}` });
+const api = () => request(app.getHttpServer());
+
+let rpcId = 0;
+const rpc = (user: keyof typeof U, method: string, params?: unknown) =>
+  api().post('/mcp').set(as(user)).set('accept', 'application/json, text/event-stream').send({ jsonrpc: '2.0', id: ++rpcId, method, params });
+const callTool = async (user: keyof typeof U, name: string, args: unknown) => {
+  const res = await rpc(user, 'tools/call', { name, arguments: args }).expect(200);
+  const result = res.body.result as { isError: boolean; content: { text: string }[]; structuredContent?: Record<string, unknown> };
+  return { ...result, text: result.content[0]!.text };
+};
+
+beforeAll(async () => {
+  admin = await connectTestAdmin(process.env.TEST_PG_ADMIN_URL!);
+  for (const [key, uid] of Object.entries(U)) {
+    const role = key === 'admin' ? 'super_admin' : key === 'client' ? 'client' : 'staff';
+    await admin.query(`INSERT INTO users (id, name, email, role) VALUES ($1, $2, 'mcp-' || $3 || '@x.test', $4)`, [uid, NAMES[key as keyof typeof NAMES], key, role]);
+    tokens[key] = await sign(uid, role);
+  }
+  await admin.query(`INSERT INTO clients (id, name) VALUES ($1, 'MCP 고객사')`, [CO]);
+  for (const e of [EVENT, OTHER_EVENT]) await admin.query(`INSERT INTO events (id, client_id, name, start_date, end_date) VALUES ($1, $2, $3, '2026-05-01', '2026-05-03')`, [e, CO, `mcp-event-${e.slice(-3)}`]);
+  await admin.query(`INSERT INTO event_members VALUES ($1,$2,'pm'), ($1,$3,'member'), ($4,$5,'pm')`, [EVENT, U.pm, U.member, OTHER_EVENT, U.other]);
+  await admin.query(`INSERT INTO event_items (id, event_id, kind, title, created_by) VALUES ($1, $2, 'program', '개막식', $3)`, [PROGRAM, EVENT, U.pm]);
+
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  app = moduleRef.createNestApplication();
+  await app.init();
+});
+
+afterAll(async () => {
+  await app.close();
+  const events = [EVENT, OTHER_EVENT];
+  const users = Object.values(U);
+  await admin.query(`DELETE FROM ai_calls WHERE user_id = ANY($1)`, [users]);
+  await admin.query(`DELETE FROM ai_proposals WHERE event_id = ANY($1)`, [events]);
+  await admin.query(`DELETE FROM audit_log WHERE event_id = ANY($1) OR actor_id = ANY($2)`, [events, users]);
+  await admin.query(`DELETE FROM wiki_revisions WHERE event_id = ANY($1)`, [events]);
+  await admin.query(`DELETE FROM knowledge_chunks WHERE event_id = ANY($1)`, [events]);
+  await admin.query(`DELETE FROM event_docs WHERE event_id = ANY($1)`, [events]);
+  await admin.query(`DELETE FROM event_items WHERE event_id = ANY($1)`, [events]);
+  await admin.query(`ALTER TABLE event_members DISABLE TRIGGER USER`);
+  await admin.query(`DELETE FROM event_members WHERE event_id = ANY($1)`, [events]);
+  await admin.query(`ALTER TABLE event_members ENABLE TRIGGER USER`);
+  await admin.query(`DELETE FROM events WHERE id = ANY($1)`, [events]);
+  await admin.query(`DELETE FROM clients WHERE id = $1`, [CO]);
+  await admin.query(`DELETE FROM users WHERE id = ANY($1)`, [users]);
+  await admin.end();
+});
+
+describe('외부 에이전트용 MCP (POST /mcp)', () => {
+  it('세션 토큰이 없으면 401, Client는 403이다', async () => {
+    await api().post('/mcp').send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }).expect(401);
+    await rpc('client', 'initialize', {}).expect(403);
+  });
+
+  it('initialize·tools/list에 답하고, 알림은 202, GET·DELETE는 405다', async () => {
+    const init = await rpc('member', 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'muse', version: '1' } }).expect(200);
+    expect(init.body.result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'miceplanner' } });
+    await api().post('/mcp').set(as('member')).send({ jsonrpc: '2.0', method: 'notifications/initialized' }).expect(202);
+    const list = await rpc('member', 'tools/list').expect(200);
+    expect(list.body.result.tools.map((t: { name: string }) => t.name)).toContain('query_tasks');
+    await api().get('/mcp').set(as('member')).expect(405);
+    await api().delete('/mcp').set(as('member')).expect(405);
+  });
+
+  it('지원하지 않는 프로토콜 버전 헤더와 허용되지 않은 Origin은 거부한다', async () => {
+    await rpc('member', 'ping').set('mcp-protocol-version', '1999-01-01').expect(400);
+    await rpc('member', 'ping').set('origin', 'https://evil.example').expect(403);
+    await rpc('member', 'ping').set('mcp-protocol-version', '2025-11-25').expect(200);
+  });
+
+  it('도구는 호출한 사용자의 RLS 범위에서 실행된다', async () => {
+    const tasks = await callTool('member', 'query_tasks', { eventId: EVENT });
+    expect(tasks.isError).toBe(false);
+    expect((tasks.structuredContent as { items: { id: string }[] }).items.map((i) => i.id)).toEqual([PROGRAM]);
+
+    const otherDoc = (await api().post(`/events/${OTHER_EVENT}/docs`).set(as('other')).send({ title: '타 행사 문서', bodyMd: '비공개', visibility: 'members' }).expect(201)).body as { id: string };
+    const denied = await callTool('member', 'read_wiki_page', { docId: otherDoc.id });
+    expect(denied).toMatchObject({ isError: true, text: expect.stringContaining('[404]') });
+  });
+
+  it('사람 이름은 토큰으로, 예산은 [REDACTED_BUDGET]으로 가려 외부 모델에 넘긴다', async () => {
+    const memo = (await api().post(`/events/${EVENT}/docs`).set(as('pm')).send({ title: '운영 메모', bodyMd: `담당: ${NAMES.pm}\n\n현장 집결 09:00`, visibility: 'members' }).expect(201)).body as { id: string };
+    const page = await callTool('member', 'read_wiki_page', { docId: memo.id });
+    expect(page.isError).toBe(false);
+    expect(page.text).not.toContain(NAMES.pm);
+    expect(page.text).toMatch(/<PERSON_\d{3}>/);
+    expect(page.text).toContain('현장 집결 09:00');
+
+    // 예산 문맥이 있는 본문은 통째로 막는다 (명세 F-11 예산 차단 규칙).
+    const money = (await api().post(`/events/${EVENT}/docs`).set(as('pm')).send({ title: '정산', bodyMd: '총 예산은 30,000,000원이다.', visibility: 'members' }).expect(201)).body as { id: string };
+    const budget = await callTool('member', 'read_wiki_page', { docId: money.id });
+    expect(budget.text).not.toContain('30,000,000');
+    expect(budget.text).toContain('[REDACTED_BUDGET]');
+  });
+
+  it('propose_*는 승인 대기 제안만 저장하고 원본은 바꾸지 않는다. 토큰은 저장 전에 실제 이름으로 되돌린다', async () => {
+    const page = await callTool('member', 'query_tasks', { eventId: EVENT });
+    expect(page.isError).toBe(false);
+    // 같은 사용자 명단이면 토큰은 요청이 달라도 같다. 앞 호출에서 본 토큰을 그대로 돌려보낸다.
+    const read = await callTool('member', 'search_wiki', { query: '운영 메모', eventId: EVENT });
+    const token = /<PERSON_\d{3}>/.exec(read.text)?.[0] ?? '<PERSON_001>';
+
+    const before = await admin.query(`SELECT count(*)::int AS n FROM event_items WHERE event_id = $1`, [EVENT]);
+    const proposed = await callTool('member', 'propose_task_drafts', {
+      eventId: EVENT, summary: `${token} 담당 리허설 Task 제안`,
+      drafts: [{ kind: 'task', parentId: PROGRAM, title: '리허설 진행' }],
+    });
+    expect(proposed.isError).toBe(false);
+    expect(proposed.structuredContent).toMatchObject({ status: 'pending' });
+    const after = await admin.query(`SELECT count(*)::int AS n FROM event_items WHERE event_id = $1`, [EVENT]);
+    expect(after.rows[0].n).toBe(before.rows[0].n);
+    const saved = await admin.query(`SELECT status, summary FROM ai_proposals WHERE id = $1`, [(proposed.structuredContent as { proposalId: string }).proposalId]);
+    expect(saved.rows[0].status).toBe('pending');
+    expect(saved.rows[0].summary).not.toMatch(/<PERSON_/);
+  });
+
+  it('입력이 틀리면 도구 오류로 답하고, 호출은 ai_calls에 mcp로 남는다', async () => {
+    const bad = await callTool('member', 'query_tasks', { eventId: 'not-a-uuid' });
+    expect(bad).toMatchObject({ isError: true, text: expect.stringContaining('[400]') });
+    const logged = await admin.query(`SELECT model, tool_calls FROM ai_calls WHERE user_id = $1 AND model = 'mcp'`, [U.member]);
+    expect(logged.rows.length).toBeGreaterThan(0);
+    expect((logged.rows as { tool_calls: { name: string }[] }[]).flatMap((r) => r.tool_calls.map((t) => t.name))).toContain('read_wiki_page');
+  });
+
+  it('사용자당 분당 도구 호출 한도를 넘으면 [429] 도구 오류다', async () => {
+    const saved = process.env.MCP_REQUESTS_PER_MINUTE;
+    process.env.MCP_REQUESTS_PER_MINUTE = '2';
+    try {
+      for (let i = 0; i < 2; i++) expect((await callTool('admin', 'query_events', {})).isError).toBe(false);
+      expect(await callTool('admin', 'query_events', {})).toMatchObject({ isError: true, text: expect.stringContaining('[429]') });
+    } finally {
+      if (saved === undefined) delete process.env.MCP_REQUESTS_PER_MINUTE;
+      else process.env.MCP_REQUESTS_PER_MINUTE = saved;
+    }
+  });
+});

@@ -33,6 +33,12 @@ const installers = [
     pattern: /_arm64-setup\.exe$/,
     platforms: ['windows-aarch64', 'windows-aarch64-nsis'],
   },
+  {
+    label: 'Windows (32비트 PC)',
+    name: 'MICEPLANNER-Windows-32bit-setup.exe',
+    pattern: /_x86-setup\.exe$/,
+    platforms: ['windows-i686', 'windows-i686-nsis'],
+  },
 ];
 // macOS 업데이트는 dmg가 아니라 .app 압축본을 쓴다. 사람이 받을 파일이 아니므로 updater- 접두사로 목록 뒤에 둔다.
 const updaterOnly = [

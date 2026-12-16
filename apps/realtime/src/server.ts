@@ -109,7 +109,8 @@ export function createRealtimeServer(pool: Pool): { http: HttpServer; io: Server
     const events = await withContext(pool, context, (db) => listEvents(db, {})).catch(() => []);
     const rooms = await Promise.all(events.map(async (event) => {
       const role = await withContext(pool, context, (db) => eventRole(db, event.id)).catch(() => 'client' as const);
-      return role === 'pm' || role === 'am' || role === 'member' ? [`event:${event.id}`, `event-member:${event.id}`] : [`event:${event.id}`];
+      // Super Admin(대표)은 멤버가 아니어도 모든 행사의 멤버 방(행사 공지 등)에 들어간다.
+      return role === 'super_admin' || role === 'pm' || role === 'am' || role === 'member' ? [`event:${event.id}`, `event-member:${event.id}`] : [`event:${event.id}`];
     }));
     // 연결 처리 중 연결이 끊겼다면 방에 넣지 않는다.
     if (socket.disconnected) return;
