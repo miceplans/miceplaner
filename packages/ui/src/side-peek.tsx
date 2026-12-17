@@ -55,6 +55,7 @@ export function SidePeekPanel({
   members = [],
   storageKey,
   store,
+  onDelete,
   onClose,
 }: {
   title: string;
@@ -68,6 +69,8 @@ export function SidePeekPanel({
   storageKey?: string;
   /** 패널 내용 저장소. 없으면 화면에서만 편집되고 저장되지 않는다. */
   store?: SidePeekStore;
+  /** 주면 일정 삭제 버튼을 보여 준다. 확인 창은 부르는 쪽이 띄운다. */
+  onDelete?: () => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -306,6 +309,11 @@ export function SidePeekPanel({
               </p>
             ) : null}
           </div>
+          {onDelete ? (
+            <button type="button" onClick={onDelete} className="h-[32px] shrink-0 rounded-md px-[8px] text-sm text-error-delay hover:bg-error-bg">
+              일정 삭제
+            </button>
+          ) : null}
           <button
             type="button"
             aria-label="구성 편집"

@@ -28,8 +28,21 @@ async function markAllRead(): Promise<void> {
   }
 }
 
-type Item = { id: string; title: string; time: string; at: string; unread?: boolean; mention?: boolean; invite?: boolean; approved?: boolean };
+type Item = { id: string; title: string; time: string; at: string; href?: string; unread?: boolean; mention?: boolean; invite?: boolean; approved?: boolean };
 type Group = { label: string; chip?: string; items: Item[] };
+
+/** 알림 종류의 표시 이름. */
+const KIND_LABEL: Record<NotificationDto['kind'], string> = {
+  assigned: '담당자 지정',
+  schedule_changed: '일정 변경',
+  due_soon: '마감 임박',
+  member_changed: '멤버 변경',
+  pm_transferred: 'PM 변경',
+  client_application: 'Client 가입 신청',
+  notice: '공지',
+  leave_requested: '휴무계 접수',
+  leave_rejected: '휴무계 반려',
+};
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -94,7 +107,8 @@ export function NotificationsView() {
   };
 
   const apiGroups: Group[] = apiItems.length ? [{ label: '최근 알림', items: apiItems.map((item) => ({
-    id: item.id.toString(), title: item.title.replace(/\s*\[[0-9a-f-]{36}\]$/i, ''), time: item.kind === 'client_application' ? 'Client 가입 신청' : item.kind === 'notice' ? '공지' : item.kind,
+    id: item.id.toString(), title: item.title.replace(/\s*\[[0-9a-f-]{36}\]$/i, ''), time: KIND_LABEL[item.kind],
+    href: item.kind === 'leave_requested' || item.kind === 'leave_rejected' ? '/leave#slips' : undefined,
     at: item.createdAt.replace(/\.\d{3}Z$/, '').replace('Z', ''), unread: !item.readAt,
     invite: item.kind === 'client_application' && item.actionStatus === 'pending',
     approved: item.kind === 'client_application' && item.actionStatus === 'approved',
@@ -182,7 +196,9 @@ export function NotificationsView() {
                       className={`flex h-[62px] w-full shrink-0 items-center gap-[12px] px-[16px] py-[13px] ${idx < g.items.length - 1 ? 'border-b border-solid border-border' : ''}`}
                     >
                       <div className="flex h-full min-w-px flex-1 flex-col items-start gap-[4px]">
-                        <p title={it.title} className="m-0 w-full truncate text-base font-semibold leading-[1.4] text-fg">{it.title}</p>
+                        <p title={it.title} className="m-0 w-full truncate text-base font-semibold leading-[1.4] text-fg">
+                          {it.href ? <a href={it.href} className="text-fg hover:underline">{it.title}</a> : it.title}
+                        </p>
                         <div className="flex items-center gap-[6px] whitespace-nowrap text-xs">
                           <span className="text-fg-secondary">{it.time}</span>
                           <span className="text-fg-tertiary">·</span>

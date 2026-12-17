@@ -143,7 +143,7 @@ export function useEventLists(eventId: string, assignable: string[], memberIdByN
       case 'create':
         enqueue('할 일 추가', async () => remember(await eventItemsCreate(eventId, {
           id: op.id, kind: op.kind, parentId: op.parentId, title: op.title.trim() || '제목 없음', status: op.status, dueOn: op.dueOn,
-          startMinute: op.startMinute, endMinute: op.endMinute, part: op.part ?? null, assigneeId: assigneeId(op.assignee), description: '', startsOn: null,
+          startMinute: op.startMinute, endMinute: op.endMinute, part: op.part ?? null, assigneeId: assigneeId(op.assignee), description: '', startsOn: null, cancelReason: '',
         })));
         return;
       case 'update':

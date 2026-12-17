@@ -1,5 +1,5 @@
 import type { StatusKey } from '@miceplans/ui';
-import type { ProductPart } from './event-parts';
+import type { PartFilter, ProductPart } from './event-parts';
 
 export type Team = 'planning' | 'design';
 
@@ -130,4 +130,13 @@ export function downloadDesignRequests(eventName: string, rows: RequestRow[]) {
   a.download = `제작물-${eventName.trim().replace(/[\\/:*?"<>|\s]+/g, '-') || '행사'}.csv`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/**
+ * 파일·임시 저장에서 불러온 행으로 그 파트의 행만 교체한다. 다른 파트의 행은 그대로 두고, 불러온 행은 지금 보는 파트로 넣는다.
+ * 파트를 나누지 않는 화면('전체')에서는 전부 교체한다.
+ */
+export function replacePartRows(rows: readonly RequestRow[], part: PartFilter, next: readonly RequestRow[]): RequestRow[] {
+  if (part === '전체') return [...next];
+  return [...rows.filter((r) => r.part !== part), ...next.map((r) => ({ ...r, part }))];
 }

@@ -1,6 +1,5 @@
 import type { EventItemDto } from '@miceplans/contracts';
 import type { CheckItem } from './event-checklist-model';
-import type { RequestRow } from './event-products-model';
 
 export type BoardColumnKey = '진행' | '검토 대기' | '완료' | '보류';
 
@@ -22,7 +21,6 @@ export type BoardItem = {
   meta: string;
   completedAt?: string | number | null;
   due?: string | null;
-  source: 'task' | '제작물';
 };
 
 function localTaskItems(schedules: CheckItem[]): BoardItem[] {
@@ -31,7 +29,7 @@ function localTaskItems(schedules: CheckItem[]): BoardItem[] {
     for (const item of items) {
       if (depth > 0) {
         const column = item.done ? '완료' : item.workflowStatus ?? '진행';
-        result.push({ id: `local:${item.id}`, title: item.title, column, meta: item.date ? `마감 ${item.date}` : '마감일 없음', completedAt: item.completedAt, due: item.date, source: 'task' });
+        result.push({ id: `local:${item.id}`, title: item.title, column, meta: item.date ? `마감 ${item.date}` : '마감일 없음', completedAt: item.completedAt, due: item.date });
       }
       if (item.children?.length) visit(item.children, depth + 1);
     }
@@ -40,9 +38,8 @@ function localTaskItems(schedules: CheckItem[]): BoardItem[] {
   return result;
 }
 
-const REQUEST_COLUMN: Record<RequestRow['status'], BoardColumnKey> = { draft: '진행', pending: '검토 대기', success: '완료', reject: '보류' };
-
-export function buildBoardItems(serverItems: EventItemDto[], schedules: CheckItem[] = [], products: RequestRow[] = []): BoardItem[] {
+/** 보드는 할 일만 보여 준다. 제작물은 제작물 탭에서 본다 (명세 F-04). */
+export function buildBoardItems(serverItems: EventItemDto[], schedules: CheckItem[] = []): BoardItem[] {
   const server = serverItems.filter((item) => item.kind === 'task' && COLUMN_OF[item.status]).map((item) => ({
     id: item.id,
     title: item.title,
@@ -50,17 +47,8 @@ export function buildBoardItems(serverItems: EventItemDto[], schedules: CheckIte
     meta: taskMeta(item),
     completedAt: item.completedAt ?? item.updatedAt,
     due: item.dueOn,
-    source: 'task' as const,
   }));
-  const productItems = products.filter((row) => row.name.trim()).map((row) => ({
-    id: `product:${row.id}`,
-    title: row.name,
-    column: REQUEST_COLUMN[row.status],
-    meta: row.due ? `마감 ${row.due}` : '마감일 없음',
-    due: row.due,
-    source: '제작물' as const,
-  }));
-  return [...server, ...localTaskItems(schedules), ...productItems];
+  return [...server, ...localTaskItems(schedules)];
 }
 
 export function groupBoardItems(items: BoardItem[]): Record<BoardColumnKey, BoardItem[]> {

@@ -43,14 +43,12 @@ import { useEventLists } from './use-event-lists';
 import { tasksFromItems } from '../../task-board/task-board-model';
 import { TaskDetailDialog } from '../../task-board/task-detail-dialog';
 import type { EventListItemDto } from '@miceplans/contracts';
+import { DESIGN_TEAM } from '@miceplans/ui/sidebar';
 import { setEventItems, setEventTab } from '../../ai-chat/event-context';
 import { withWeekday } from '../../../lib/weekday';
 
-/** 상단 '할 일' 카드 항목. local은 이 기기에 저장된 스케줄 하위 할 일이다. */
+/** 할 일 탭의 '남은 할 일' 카드 항목. local은 이 기기에 저장된 스케줄 하위 할 일이다. */
 type OpenTodo = { id: string; title: string; due?: string };
-
-/** 하이웍스 소속 이름(`GET /auth/me`의 team). 영상팀·콘텐츠 제작팀도 이 팀의 소분류로 내려온다. */
-const DESIGN_TEAM = '디자인팀';
 
 // 탭별 큰 화면은 필요할 때 청크를 받아 첫 행사 상세 진입의 JS를 줄인다.
 const ScheduleList = dynamic(() => import('./event-schedule-list').then((module) => module.ScheduleList));
@@ -59,10 +57,8 @@ const EventFiles = dynamic(() => import('./event-files').then((module) => module
 const EventDocs = dynamic(() => import('./event-docs').then((module) => module.EventDocs));
 const EventStats = dynamic(() => import('./event-stats').then((module) => module.EventStats));
 const InviteDialog = dynamic(() => import('./invite-dialog').then((module) => module.InviteDialog));
-const DesignRequestTable = dynamic(() => import('./design-request-table').then((module) => module.DesignRequestTable));
-const ProgressTable = dynamic(() => import('./progress-table').then((module) => module.ProgressTable));
+const EventProductsTab = dynamic(() => import('./event-products-tab').then((module) => module.EventProductsTab));
 const EventMembers = dynamic(() => import('./event-members').then((module) => module.EventMembers));
-const VideoSection = dynamic(() => import('./event-video').then((module) => module.VideoSection));
 
 const A = '/assets/event-detail';
 
@@ -86,13 +82,11 @@ const EVENTS: Record<string, EventInfo> = {};
 const FALLBACK_EVENT: EventInfo = { name: '행사', period: '', client: '', pm: '', am: '', design: '', video: '', place: '', status: '진행중', dday: '', color: '#9aa0a6' };
 
 // '행사 정보'는 자료 파일(AI가 읽는 업로드 문서)과 협업 문서를 함께 보여 준다. 예전 '문서'·'행사 정보' 탭을 합쳤다.
-const TABS_BY_TEAM = {
-  planning: ['스케줄', '할 일', '행사 정보', '통계', '제작물', '인력'],
-  design: ['스케줄', '할 일', '행사 정보', '통계', '인력'],
-} as const;
-type TabName = (typeof TABS_BY_TEAM)['planning'][number];
+const TABS = ['스케줄', '할 일', '행사 정보', '통계', '제작물', '인력'] as const;
+type TabName = (typeof TABS)[number];
 const MEMBER_TABS: TabName[] = ['인력'];
-const DEFAULT_TAB: Record<Team, TabName> = { planning: '스케줄', design: '스케줄' };
+/** 제작팀은 자기 일인 제작물부터 본다. */
+const DEFAULT_TAB: Record<Team, TabName> = { planning: '스케줄', design: '제작물' };
 
 const CARD = 'rounded-xl bg-surface shadow-card';
 
@@ -216,7 +210,6 @@ export function EventDetailView() {
   // TODO: 팀 구분 기준(역할·소속)이 확정되면 인증 정보에서 가져온다. 그전에는 ?team=design 으로 디자인팀 화면을 본다.
   const [team, setTeam] = useState<Team>('planning');
   const [tab, setTab] = useState<TabName>(DEFAULT_TAB.planning);
-  const tabs = TABS_BY_TEAM[team];
   // 파트 필터 UI는 없앴다. 하위 표·목록은 항상 전체 파트를 보여 준다.
   const part: PartFilter = '전체';
   const [filter, setFilter] = useState<ItemFilter>(DEFAULT_FILTER);
@@ -231,7 +224,7 @@ export function EventDetailView() {
     setEventTab(tab);
     return () => setEventTab(undefined);
   }, [tab]);
-  const visibleTabs = showMemberTabs ? tabs : tabs.filter((t) => !(MEMBER_TABS as readonly string[]).includes(t));
+  const visibleTabs = showMemberTabs ? TABS : TABS.filter((t) => !(MEMBER_TABS as readonly string[]).includes(t));
   const myTeam = me.data?.team;
   useEffect(() => {
     const next: Team = myTeam === DESIGN_TEAM ? 'design' : 'planning';
@@ -243,6 +236,11 @@ export function EventDetailView() {
       return next;
     });
   }, [myTeam]);
+  // 다른 화면에서 특정 탭으로 들어오는 링크(`&tab=제작물`)를 지원한다.
+  useEffect(() => {
+    const linked = new URLSearchParams(window.location.search).get('tab');
+    if (linked && (TABS as readonly string[]).includes(linked)) setTab(linked as TabName);
+  }, []);
   // 멤버 탭을 보고 있을 때 권한이 사라지면 기본 탭으로 돌아간다.
   useEffect(() => {
     if (!showMemberTabs && tab === '인력') setTab(DEFAULT_TAB[team]);
@@ -281,7 +279,7 @@ export function EventDetailView() {
   const myName = me.data?.name ?? '';
   // Super Admin(대표)은 만든 사람·담당자 제한 없이 모든 항목을 수정·삭제·완료한다. 서버도 같은 규칙이다.
   const access = useMemo(() => ({ me: myName, members: assignable, canEdit: canEditItems, admin: isSuperAdmin }), [myName, assignable, canEditItems, isSuperAdmin]);
-  // '할 일' 카드: 스케줄 아래의 할 일·하위 할 일 중 완료되지 않은 것을 마감일 순으로 보여 주고, 체크하면 완료 처리한다.
+  // '남은 할 일' 카드: 스케줄 아래의 할 일·하위 할 일 중 완료되지 않은 것을 마감일 순으로 보여 주고, 체크하면 완료 처리한다.
   // 스케줄 트리는 서버 항목(program → task → subtask)에서 만들어지므로 따로 서버 Task를 합치지 않는다.
   const openTodos = useMemo(() => {
     const list: OpenTodo[] = [];
@@ -438,14 +436,6 @@ export function EventDetailView() {
           )}
         </div>
 
-        {team === 'design' && (
-          <div className="flex w-full flex-col gap-[16px] pb-[8px]">
-            <ProgressTable team="design" part={part} eventId={eventId} rows={products} />
-            <DesignRequestTable team="design" canEdit={canEditItems} part={part} eventId={eventId} eventName={event.name} eventPeriod={event.period} eventPlace={event.place} eventPm={event.pm} eventOrg={event.client} rows={products} onRowsChange={setProducts} />
-            <VideoSection eventId={eventId} />
-          </div>
-        )}
-
         <TextTabs tabs={visibleTabs} active={tab} onChange={(t) => setTab(t as TabName)} className="mt-[16px]" />
 
         <ItemAccessContext.Provider value={access}>
@@ -461,11 +451,18 @@ export function EventDetailView() {
         {tab === '행사 정보' && <EventDocs eventId={eventId} part={part} canManage={canManageClients} />}
         {tab === '통계' && <EventStats schedule={schedule} tasks={schedule.flatMap((s) => s.children ?? [])} />}
         {tab === '제작물' && (
-          <div className="mt-[24px] flex w-full flex-col gap-[24px]">
-            <ProgressTable team="planning" part={part} eventId={eventId} rows={products} />
-            <DesignRequestTable team="planning" canEdit={canEditItems} part={part} eventId={eventId} eventName={event.name} eventPeriod={event.period} eventPlace={event.place} eventPm={event.pm} eventOrg={event.client} rows={products} onRowsChange={setProducts} />
-            <VideoSection eventId={eventId} />
-          </div>
+          <EventProductsTab
+            team={team}
+            eventId={eventId}
+            canEdit={canEditItems}
+            eventName={event.name}
+            eventPeriod={event.period}
+            eventPlace={event.place}
+            eventPm={event.pm}
+            eventOrg={event.client}
+            rows={products}
+            onRowsChange={setProducts}
+          />
         )}
         {tab === '인력' && showMemberTabs && (
           <div className="mt-[16px] flex w-full flex-col gap-[12px]">
@@ -473,8 +470,6 @@ export function EventDetailView() {
           </div>
         )}
       </div>
-
-      <TaskBoard eventId={eventId} schedules={schedule} products={products} onOpenTask={setDetailId} />
 
       {detailTask ? (
         <TaskDetailDialog
@@ -486,59 +481,47 @@ export function EventDetailView() {
         />
       ) : null}
 
-      <div className="flex items-stretch gap-[20px] px-[5px] max-lg:flex-col">
-        <div
-          className="relative flex h-[230px] w-[369px] shrink-0 items-end overflow-hidden rounded-[27px] border-[10px] border-solid border-brand-pink bg-brand-gradient p-[24px] shadow-card max-lg:w-full"
-          aria-label={`${event.name} ${event.dday}`}
-        >
-          {/* D-day는 배경 장식으로 우상단에 두고, 행사명은 카드 안에서 줄바꿈·말줄임해 밖으로 넘치지 않게 한다. */}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute right-[16px] top-[4px] z-[1] whitespace-nowrap text-[112px] font-bold leading-[0.9] tracking-[-0.9px] text-fg-inverse/60"
-          >
-            {event.dday}
-          </span>
-          <span
-            title={event.name}
-            className="relative z-[2] line-clamp-2 min-w-0 break-keep text-[44px] font-bold leading-[1.1] tracking-[-0.8px] text-fg-inverse [overflow-wrap:anywhere]"
-          >
-            {event.name}
-          </span>
-        </div>
+      {/* 탭마다 그 탭의 내용만 둔다. 캘린더는 스케줄, 보드와 남은 할 일은 할 일 탭에 속한다. */}
+      {tab === '스케줄' && (
+        <EventCalendar
+          eventId={eventId}
+          color={event.color}
+          place={event.place}
+          schedule={schedule}
+          members={assignable}
+          calEvents={calEvents}
+          onCalEventsChange={setCalEvents}
+          canEdit={canEditItems}
+        />
+      )}
 
-        <section className={`flex min-w-0 flex-1 flex-col gap-[24px] p-[24px] ${CARD} rounded-lg`}>
-          <h2 className="m-0 text-xl font-semibold text-black">할 일</h2>
-          <div className="flex flex-col gap-[8px]">
-            {openTodos.map((todo) => (
-              <div key={todo.id} className="flex h-[37px] items-center gap-[8px] rounded-md bg-surface-muted px-[11px]">
-                <Checkbox
-                  className="size-[17px]! shrink-0"
-                  aria-label={`${todo.title} 완료`}
-                  checked={false}
-                  onChange={() => completeTodo(todo)}
-                />
-                <button type="button" aria-haspopup="dialog" title={todo.title} onClick={() => setDetailId(todo.id)} className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-fg hover:underline">{todo.title}</button>
-                {todo.due ? <span className="shrink-0 text-[10.5px] text-fg-muted">~{todo.due.slice(5).replace('-', '/')}</span> : null}
-              </div>
-            ))}
-            {!openTodos.length && (
-              <p className="m-0 px-[4px] py-[8px] text-sm text-fg-tertiary">
-                {listsLoading ? '할 일을 불러오는 중입니다.' : '남은 할 일이 없습니다.'}
-              </p>
-            )}
-          </div>
-        </section>
-      </div>
-
-      <EventCalendar
-        eventId={eventId}
-        color={event.color}
-        place={event.place}
-        schedule={schedule}
-        members={assignable}
-        calEvents={calEvents}
-        onCalEventsChange={setCalEvents}
-      />
+      {tab === '할 일' && (
+        <>
+          <TaskBoard eventId={eventId} schedules={schedule} onOpenTask={setDetailId} />
+          <section className={`flex min-w-0 flex-col gap-[24px] p-[24px] ${CARD} rounded-lg`}>
+            <h2 className="m-0 text-xl font-semibold text-black">남은 할 일</h2>
+            <div className="flex flex-col gap-[8px]">
+              {openTodos.map((todo) => (
+                <div key={todo.id} className="flex h-[37px] items-center gap-[8px] rounded-md bg-surface-muted px-[11px]">
+                  <Checkbox
+                    className="size-[17px]! shrink-0"
+                    aria-label={`${todo.title} 완료`}
+                    checked={false}
+                    onChange={() => completeTodo(todo)}
+                  />
+                  <button type="button" aria-haspopup="dialog" title={todo.title} onClick={() => setDetailId(todo.id)} className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-fg hover:underline">{todo.title}</button>
+                  {todo.due ? <span className="shrink-0 text-[10.5px] text-fg-muted">~{todo.due.slice(5).replace('-', '/')}</span> : null}
+                </div>
+              ))}
+              {!openTodos.length && (
+                <p className="m-0 px-[4px] py-[8px] text-sm text-fg-tertiary">
+                  {listsLoading ? '할 일을 불러오는 중입니다.' : '남은 할 일이 없습니다.'}
+                </p>
+              )}
+            </div>
+          </section>
+        </>
+      )}
 
       {deleteOpen && (
         <ConfirmDialog

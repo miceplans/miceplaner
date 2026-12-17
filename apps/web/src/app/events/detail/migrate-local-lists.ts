@@ -48,7 +48,7 @@ export async function migrateLocalEventLists(eventId: string, idByName: Readonly
       if (op.type !== 'create') continue;
       await eventItemsCreate(eventId, {
         id: op.id, kind: op.kind, parentId: op.parentId, title: op.title.trim() || '제목 없음', status: op.status, dueOn: op.dueOn,
-        startMinute: op.startMinute, endMinute: op.endMinute, part: op.part ?? null, description: '', startsOn: null,
+        startMinute: op.startMinute, endMinute: op.endMinute, part: op.part ?? null, description: '', startsOn: null, cancelReason: '',
         assigneeId: op.assignee ? (idByName.get(op.assignee) ?? null) : null,
       }).catch(ignoreDuplicate);
     }

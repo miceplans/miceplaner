@@ -18,7 +18,7 @@ export type ProductPart = (typeof PRODUCT_PARTS)[number];
 export const EVENT_STATUSES = ['진행중', '성공', '확인중', '실패', '만료', '보류중', '제출', '반려', '종료'] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number];
 
-export const NOTIFICATION_KINDS = ['assigned', 'schedule_changed', 'due_soon', 'member_changed', 'pm_transferred', 'client_application', 'notice'] as const;
+export const NOTIFICATION_KINDS = ['assigned', 'schedule_changed', 'due_soon', 'member_changed', 'pm_transferred', 'client_application', 'notice', 'leave_requested', 'leave_rejected'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 const ITEM_EDITORS: readonly Role[] = ['super_admin', 'pm', 'am', 'member'];
@@ -56,3 +56,14 @@ export const canDeleteEvent = (role: Role): boolean => role === 'super_admin' ||
  * DB 함수 change_event_pm이 같은 규칙을 다시 강제한다.
  */
 export const canChangeEventPm = (role: Role): boolean => role !== 'client';
+
+/** 행사 없는 할 일: 제목·마감일·담당자 수정과 삭제는 만든 사람과 Super Admin. */
+export const canEditGeneralTask = (role: Role, createdBy: string, userId: string): boolean => role === 'super_admin' || createdBy === userId;
+
+/** 행사 없는 할 일: 상태는 담당자도 바꾼다. */
+export const canMoveGeneralTask = (role: Role, task: { createdBy: string; assigneeId: string | null }, userId: string): boolean =>
+  canEditGeneralTask(role, task.createdBy, userId) || task.assigneeId === userId;
+
+/** 완료는 담당자(없으면 만든 사람)와 Super Admin만 한다. 행사 할 일과 같은 규칙이다 (명세 3.1). */
+export const canCompleteTask = (role: Role, task: { createdBy: string; assigneeId: string | null }, userId: string): boolean =>
+  role === 'super_admin' || (task.assigneeId ?? task.createdBy) === userId;

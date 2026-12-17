@@ -1,6 +1,6 @@
 import { Controller, Delete, Get, Inject, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { leaveBalancesQuery, listLeaveQuery, requestLeaveBody, weekendWorkBody, type ListLeaveQuery, type RequestLeaveBody, type WeekendWorkBody } from '@miceplans/contracts';
+import { leaveBalancesQuery, listLeaveQuery, listWeekendWorkersQuery, requestLeaveBody, weekendWorkBody, type ListLeaveQuery, type ListWeekendWorkersQuery, type RequestLeaveBody, type WeekendWorkBody } from '@miceplans/contracts';
 import { Auth, type AuthUser } from '../common/auth';
 import { Returns } from '../common/openapi';
 import { ZodBody, ZodQuery } from '../common/zod';
@@ -26,10 +26,24 @@ export class LeaveController {
   }
 
   @Post()
-  @ApiOperation({ summary: '휴가 신청 (본인 명의, 주말 불가, 반차는 하루)' })
+  @ApiOperation({ summary: '휴무계 제출 (본인 명의, 바로 승인, Super Admin에게 알림)' })
   @Returns('LeaveRecordDto', { array: true, created: true })
   request(@Auth() user: AuthUser, @ZodBody(requestLeaveBody) body: RequestLeaveBody) {
     return this.leave.request(user, body);
+  }
+
+  @Get('slips')
+  @ApiOperation({ summary: '접수된 휴무계 (Super Admin은 전 직원, 그 외는 본인 것, 최근 100건)' })
+  @Returns('LeaveSlipDto', { array: true })
+  slips(@Auth() user: AuthUser) {
+    return this.leave.slips(user);
+  }
+
+  @Post('slips/:id/reject')
+  @ApiOperation({ summary: '휴무계 반려 (Super Admin, 감사 로그, 신청자 알림)' })
+  @Returns('LeaveSlipDto', { created: true })
+  reject(@Auth() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.leave.reject(user, id);
   }
 
   @Delete(':id')
@@ -43,6 +57,13 @@ export class LeaveController {
   @Returns('WeekendWorkDto')
   weekendWork(@Auth() user: AuthUser) {
     return this.leave.weekendWork(user);
+  }
+
+  @Get('weekend-workers')
+  @ApiOperation({ summary: '그 달의 주말 근무자 (내부 직원 전체 조회)' })
+  @Returns('WeekendWorkerDto', { array: true })
+  weekendWorkers(@Auth() user: AuthUser, @ZodQuery(listWeekendWorkersQuery) query: ListWeekendWorkersQuery) {
+    return this.leave.weekendWorkers(user, query);
   }
 
   @Put('weekend-work')

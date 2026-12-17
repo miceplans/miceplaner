@@ -12,3 +12,6 @@ export const isRole = (value: unknown): value is Role => typeof value === 'strin
 export const bypassesItemOwnership = (role: Role): boolean => role === 'super_admin';
 
 export const canLinkClientAccount = (role: Role): boolean => role === 'super_admin';
+
+/** 회사 바로가기 주소는 Super Admin만 고친다 (명세 F-15). */
+export const canManageCompanyLinks = (role: Role): boolean => role === 'super_admin';

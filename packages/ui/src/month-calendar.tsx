@@ -57,9 +57,8 @@ type LaneEntry = ({ kind: 'chip' } & Segment) | TodoBarSeg | TodoDotSeg | EventB
 
 /**
  * 월간 캘린더에 기간 막대로 표시할 항목. 날짜는 YYYY-MM-DD이고 end는 종료일(포함)이다.
- * soft면 행사 기간이 아닌 행사의 스케줄·할 일로 보고, 행사 색을 옅게 깐 막대로 그린다.
  */
-export type CalendarEvent = { id: string; title: string; start: string; end: string; color?: string | null; href?: string; soft?: boolean };
+export type CalendarEvent = { id: string; title: string; start: string; end: string; color?: string | null; href?: string };
 
 /**
  * 한 주의 레인 항목을 모은다. 행사 칩의 연속 날짜, 기간이 있는 내 할 일(빗금 바), 마감일만 있는 내 할 일(빗금 동그라미)을
@@ -197,31 +196,26 @@ function TodoBar({ seg, onClick }: { seg: TodoBarSeg; onClick: (e: MouseEvent<HT
   );
 }
 
-/**
- * 행사 기간 막대: 행사 색으로 칠하고, 링크가 있으면 행사 상세로 이동한다.
- * 행사의 스케줄·할 일(soft)은 행사 색을 옅게 깔고 글자를 행사 색으로 써서 행사 기간 막대와 구분한다.
- */
-function EventBar({ seg }: { seg: EventBarSeg }): ReactNode {
+/** 행사 기간 막대: 행사 색으로 칠하고, 링크가 있으면 행사 상세로 이동한다. onSelect가 있으면 이동하지 않고 그 항목을 알린다. */
+function EventBar({ seg, onSelect }: { seg: EventBarSeg; onSelect?: (id: string) => void }): ReactNode {
   const { event } = seg;
   const color = event.color ?? null;
-  const style = event.soft
-    ? { backgroundColor: color ? `color-mix(in srgb, ${color} 18%, transparent)` : undefined, color: color ?? undefined }
-    : { backgroundColor: color ?? undefined };
-  const tone = event.soft
-    ? `font-medium ${color ? '' : 'bg-brand-tint text-brand'}`
-    : `font-semibold text-fg-inverse ${color ? '' : 'bg-brand-pink'}`;
-  return (
-    <a
-      href={event.href}
-      onClick={(e) => e.stopPropagation()}
-      aria-label={event.title}
-      title={event.title}
-      style={{ gridColumn: `${seg.start + 1} / ${seg.end + 2}`, gridRow: seg.lane + 1, ...style }}
-      className={`pointer-events-auto flex h-[20px] min-w-0 cursor-pointer items-center px-[6px] text-2xs no-underline hover:opacity-80 ${tone} ${
+  const tone = `font-semibold text-fg-inverse ${color ? '' : 'bg-brand-pink'}`;
+  const style = { gridColumn: `${seg.start + 1} / ${seg.end + 2}`, gridRow: seg.lane + 1, backgroundColor: color ?? undefined };
+  const className = `pointer-events-auto flex h-[20px] min-w-0 cursor-pointer items-center px-[6px] text-2xs no-underline hover:opacity-80 ${tone} ${
         seg.contFrom ? 'ml-0 rounded-l-none' : 'ml-[4px] rounded-l-xs'
-      } ${seg.contTo ? 'mr-0 rounded-r-none' : 'mr-[4px] rounded-r-xs'}`}
-    >
-      <span className="truncate whitespace-nowrap">{event.title}</span>
+      } ${seg.contTo ? 'mr-0 rounded-r-none' : 'mr-[4px] rounded-r-xs'}`;
+  const label = <span className="truncate whitespace-nowrap">{event.title}</span>;
+  if (onSelect) {
+    return (
+      <button type="button" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onSelect(event.id); }} title={event.title} style={style} className={className}>
+        {label}
+      </button>
+    );
+  }
+  return (
+    <a href={event.href} onClick={(e) => e.stopPropagation()} aria-label={event.title} title={event.title} style={style} className={className}>
+      {label}
     </a>
   );
 }
@@ -257,6 +251,10 @@ export function MonthCalendar({
   onMonthChange,
   peekMembers = [],
   peekStore,
+  showAll = false,
+  onEventSelect,
+  onTodoSelect,
+  onDaySelect,
 }: {
   /** 월 제목 옆에 표시할 보기 전환 등 보조 컨트롤 */
   headerAddon?: ReactNode;
@@ -280,6 +278,14 @@ export function MonthCalendar({
   peekMembers?: string[];
   /** 일정 상세 패널 내용 저장소(서버). 없으면 저장하지 않는다. */
   peekStore?: SidePeekStore;
+  /** 항목을 +N으로 접지 않고 그 주의 높이를 늘려 모두 보여 준다 */
+  showAll?: boolean;
+  /** 막대를 눌렀을 때. 없으면 막대의 링크로 이동한다 */
+  onEventSelect?: (id: string) => void;
+  /** 내 할 일을 눌렀을 때. 없으면 일정 상세 패널을 연다 */
+  onTodoSelect?: (id: string) => void;
+  /** 날짜 칸(YYYY-MM-DD)을 눌렀을 때. 없으면 일정 상세 패널을 연다 */
+  onDaySelect?: (date: string) => void;
 }): ReactNode {
   const [cursor, setCursor] = useState(() => initialMonth ?? (() => { const n = new Date(); return { year: n.getFullYear(), month: n.getMonth() + 1 }; })());
   const weeks = buildMonthWeeks(cursor.year, cursor.month);
@@ -318,13 +324,16 @@ export function MonthCalendar({
         {weeks.map((week, wi) => {
           const entries = buildLaneEntries(week, weeks[wi - 1], weeks[wi + 1], todos, cursor, events);
           // 칸 높이에 들어가는 줄까지만 그리고, 넘친 항목 수는 날짜 옆에 +N으로 알린다.
+          const maxLanes = showAll ? Infinity : MAX_LANES;
+          const laneCount = Math.max(MAX_LANES, ...entries.map((e) => e.lane + 1));
           const hiddenByDay = Array.from({ length: 7 }, (_, ci) =>
-            entries.filter((e) => e.lane >= MAX_LANES && e.start <= ci && e.end >= ci).length,
+            entries.filter((e) => e.lane >= maxLanes && e.start <= ci && e.end >= ci).length,
           );
           return (
           <div
             key={wi}
-            className={`relative grid h-[102px] w-full shrink-0 grid-cols-7 items-start border-b border-solid border-border-strong ${
+            style={{ height: showAll ? 54 + laneCount * 24 : 102 }}
+            className={`relative grid w-full shrink-0 grid-cols-7 items-start border-b border-solid border-border-strong ${
               wi === last ? 'rounded-b-md' : ''
             }`}
           >
@@ -340,7 +349,7 @@ export function MonthCalendar({
               return (
                 <div
                   key={ci}
-                  onClick={cell.d === undefined ? undefined : () => setPeek({ title: `${cell.d}일 일정`, date: `${title} ${cell.d}일`, day: cell.d!, key: peekKey(cell.d!) })}
+                  onClick={cell.d === undefined ? undefined : () => onDaySelect ? onDaySelect(peekKey(cell.d!).slice(4)) : setPeek({ title: `${cell.d}일 일정`, date: `${title} ${cell.d}일`, day: cell.d!, key: peekKey(cell.d!) })}
                   className={`relative flex h-full flex-col items-start gap-[4px] px-[8px] pb-[6px] pt-[8px] ${cell.d === undefined ? '' : 'cursor-pointer hover:bg-surface-muted'} ${
                     cell.d === undefined ? 'bg-surface-subtle' : 'bg-surface'
                   } ${border}`}
@@ -366,20 +375,21 @@ export function MonthCalendar({
               );
             })}
             <div className="pointer-events-none absolute inset-x-0 top-[38px] grid grid-cols-7 auto-rows-[20px] gap-y-[4px]">
-              {entries.filter((entry) => entry.lane < MAX_LANES).map((entry) => {
+              {entries.filter((entry) => entry.lane < maxLanes).map((entry) => {
                 const day = week[entry.start].d!;
-                const openPeek = (itemTitle: string) => (e: MouseEvent<HTMLButtonElement>) => {
+                const openPeek = (itemTitle: string, todoId?: string) => (e: MouseEvent<HTMLButtonElement>) => {
                   e.stopPropagation();
+                  if (todoId && onTodoSelect) return onTodoSelect(todoId);
                   setPeek({ title: itemTitle, date: `${title} ${day}일`, day, key: peekKey(day, itemTitle) });
                 };
                 if (entry.kind === 'eventBar') {
-                  return <EventBar key={`event-${entry.event.id}-${entry.start}`} seg={entry} />;
+                  return <EventBar key={`event-${entry.event.id}-${entry.start}`} seg={entry} onSelect={onEventSelect} />;
                 }
                 if (entry.kind === 'todoBar') {
-                  return <TodoBar key={`todo-${entry.todo.id}-${entry.start}`} seg={entry} onClick={openPeek(entry.todo.title)} />;
+                  return <TodoBar key={`todo-${entry.todo.id}-${entry.start}`} seg={entry} onClick={openPeek(entry.todo.title, entry.todo.id)} />;
                 }
                 if (entry.kind === 'todoDot') {
-                  return <TodoDot key={`todo-${entry.todo.id}-${entry.start}`} seg={entry} onClick={openPeek(entry.todo.title)} />;
+                  return <TodoDot key={`todo-${entry.todo.id}-${entry.start}`} seg={entry} onClick={openPeek(entry.todo.title, entry.todo.id)} />;
                 }
                 return (
                   <Bar

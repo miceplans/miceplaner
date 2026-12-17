@@ -18,6 +18,8 @@ export const eventItemDto = z.object({
   description: z.string(),
   part: productPart.nullable(),
   status: itemStatus,
+  /** 업무 취소 사유. 취소가 아니면 빈 문자열이다. */
+  cancelReason: z.string(),
   startsOn: isoDate.nullable(),
   dueOn: isoDate.nullable(),
   startMinute: dayMinute.nullable(),
@@ -31,6 +33,11 @@ export const eventItemDto = z.object({
   updatedAt: isoDateTime,
 });
 export type EventItemDto = z.infer<typeof eventItemDto>;
+
+/** 업무를 취소하면 사유를 적는다 (명세 3.1). 다른 상태로 바꾸면 서버가 사유를 비운다. */
+export const cancelReason = z.string().trim().max(500, '[400] 취소 사유는 500자를 넘을 수 없습니다.');
+const cancelExplained = (v: { status?: string; cancelReason?: string }) => v.status !== '취소' || !!v.cancelReason;
+const cancelIssue = { message: '[400] 취소 사유를 입력해 주세요.', path: ['cancelReason'] };
 
 const period = (v: { startsOn?: string | null; dueOn?: string | null }) => !v.startsOn || !v.dueOn || v.dueOn >= v.startsOn;
 const periodIssue = { message: '마감일은 시작일 이후여야 한다', path: ['dueOn'] };
@@ -47,6 +54,7 @@ export const createItemBody = z
     description: z.string().max(10_000).default(''),
     part: productPart.nullable().default(null),
     status: itemStatus.default('할 일'),
+    cancelReason: cancelReason.default(''),
     startsOn: isoDate.nullable().default(null),
     dueOn: isoDate.nullable().default(null),
     startMinute: dayMinute.nullable().default(null),
@@ -55,7 +63,8 @@ export const createItemBody = z
   })
   .refine((v) => (v.kind === 'program') === (v.parentId === null), { message: 'Program만 상위 항목이 없다', path: ['parentId'] })
   .refine(period, periodIssue)
-  .refine(minutes, minutesIssue);
+  .refine(minutes, minutesIssue)
+  .refine(cancelExplained, cancelIssue);
 export type CreateItemBody = z.infer<typeof createItemBody>;
 
 /** 제목·설명·상태·파트·시작/종료 시각은 마지막 저장 우선. 담당자·마감일·공개 상태는 별도 엔드포인트에서 version을 검사한다. */
@@ -65,12 +74,14 @@ export const updateItemBody = z
     description: z.string().max(10_000),
     part: productPart.nullable(),
     status: itemStatus,
+    cancelReason,
     startsOn: isoDate.nullable(),
     startMinute: dayMinute.nullable(),
     endMinute: dayMinute.nullable(),
   })
   .partial()
-  .refine(minutes, minutesIssue);
+  .refine(minutes, minutesIssue)
+  .refine(cancelExplained, cancelIssue);
 export type UpdateItemBody = z.infer<typeof updateItemBody>;
 
 export const assignItemBody = z.object({ assigneeId: uuid.nullable(), expectedVersion });

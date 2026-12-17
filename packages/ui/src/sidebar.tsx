@@ -10,9 +10,11 @@ export type SidebarKey =
   | 'years'
   | 'calendar'
   | 'tasks'
+  | 'products'
   | 'leave'
   | 'clients'
   | 'partners'
+  | 'links'
   | 'staff'
   | 'notifications';
 
@@ -44,13 +46,21 @@ const NAV_ORDER_KEY = 'miceplans.sidebar.navOrder';
 /** 비어 있는 전역 내비게이션을 막기 위한 최소 표시 메뉴 수. */
 const MIN_VISIBLE = 1;
 
-const NAV: { key: SidebarKey; label: string; icon: string; size: number; href: string; badge?: number; adminOnly?: boolean }[] = [
+/** 하이웍스 소속 이름. 영상팀·콘텐츠 제작팀도 이 팀의 소분류로 내려온다. */
+export const DESIGN_TEAM = '디자인팀';
+
+/** 제작물 추적 화면(명세 F-16)은 디자인팀과 최고 관리자에게만 보인다. */
+export const canTrackProducts = (user: Pick<SidebarUser, 'role' | 'team'> | null | undefined): boolean => user?.role === 'super_admin' || user?.team === DESIGN_TEAM;
+
+const NAV: { key: SidebarKey; label: string; icon: string; size: number; href: string; badge?: number; adminOnly?: boolean; /** 디자인팀과 최고 관리자에게만 보인다 */ designOnly?: boolean }[] = [
   { key: 'events', label: '행사', icon: 'events', size: 16, href: '/' },
   { key: 'years', label: '년도 별 보기', icon: 'schedules', size: 16, href: '/events-by-year-2' },
   { key: 'tasks', label: '할 일', icon: 'tasks', size: 16, href: '/task-board' },
+  { key: 'products', label: '제작물', icon: 'products', size: 17, href: '/products', designOnly: true },
   { key: 'leave', label: '연차', icon: 'leave', size: 16, href: '/leave' },
   { key: 'clients', label: '고객사', icon: 'clients', size: 17, href: '/client-list' },
   { key: 'partners', label: '협력사', icon: 'partners', size: 17, href: '/partners' },
+  { key: 'links', label: '바로가기', icon: 'links', size: 17, href: '/links' },
   { key: 'staff', label: '직원 관리', icon: 'clients', size: 17, href: '/staff', adminOnly: true },
   { key: 'notifications', label: '알림', icon: 'notifications', size: 16, href: '/notifications' },
 ];
@@ -165,7 +175,7 @@ export function Sidebar({ active, className = '' }: { active: SidebarKey; classN
 
   const user = useContext(SidebarUserContext);
   const recent = useContext(SidebarRecentContext);
-  const allowedNav = NAV.filter((n) => !n.adminOnly || user?.role === 'super_admin');
+  const allowedNav = NAV.filter((n) => (!n.adminOnly || user?.role === 'super_admin') && (!n.designOnly || canTrackProducts(user)));
   const visibleNav = navOrder.map((key) => allowedNav.find((n) => n.key === key)).filter((n): n is (typeof NAV)[number] => Boolean(n));
   const availableNav = allowedNav.filter((n) => !navOrder.includes(n.key));
 

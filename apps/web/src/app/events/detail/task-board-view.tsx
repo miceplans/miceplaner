@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react';
 import { BOARD_COLUMNS, buildBoardItems, groupBoardItems, type BoardColumnKey } from './task-board';
 import type { CheckItem } from './event-checklist-model';
-import type { RequestRow } from './event-products-model';
 
 const A = '/assets/event-detail';
 const CARD = 'rounded-xl bg-surface shadow-card';
@@ -18,16 +17,15 @@ const STYLE: Record<BoardColumnKey, { dot: string; badge: string; moreTone: stri
 };
 
 /** 행사의 Task를 상태별 열로 보여 준다. API에 없는 목업 행사(e1~e5)는 표시하지 않는다. */
-export function TaskBoard({ schedules = [], products = [], onOpenTask }: {
+export function TaskBoard({ schedules = [], onOpenTask }: {
   eventId?: string;
   schedules?: CheckItem[];
-  products?: RequestRow[];
-  /** 할 일 카드를 누르면 상세를 연다. 제작물 카드는 할 일이 아니라 누를 수 없다. */
+  /** 할 일 카드를 누르면 상세를 연다. */
   onOpenTask?: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState<Partial<Record<BoardColumnKey, boolean>>>({});
   // 스케줄 트리가 서버 할 일을 담고 있으므로 서버 목록을 따로 합치지 않는다.
-  const groups = useMemo(() => groupBoardItems(buildBoardItems([], schedules, products)), [schedules, products]);
+  const groups = useMemo(() => groupBoardItems(buildBoardItems([], schedules)), [schedules]);
 
   return (
     <div className="grid grid-cols-4 gap-[24px] px-[5px] max-lg:grid-cols-2 max-sm:grid-cols-1">
@@ -47,7 +45,7 @@ export function TaskBoard({ schedules = [], products = [], onOpenTask }: {
             {tasks.length === 0 && <p className="m-0 px-[2px] py-[6px] text-[11px] text-fg-muted">항목 없음</p>}
             {shown.map((t) => {
               const done = t.column === '완료';
-              const openable = onOpenTask && t.source === 'task';
+              const openable = onOpenTask;
               return (
                 <div
                   key={t.id}
@@ -75,7 +73,7 @@ export function TaskBoard({ schedules = [], products = [], onOpenTask }: {
                   </div>
                   <p className="m-0 flex items-center gap-[5px] text-[10.5px] text-fg-muted">
                     <span className="size-[3px] shrink-0 rounded-full bg-fg-muted" />
-                    <span className="truncate" title={t.meta}>{t.source === '제작물' ? `제작물 · ${t.meta}` : t.meta}</span>
+                    <span className="truncate" title={t.meta}>{t.meta}</span>
                   </p>
                 </div>
               );

@@ -4,7 +4,7 @@ import {
 } from '@miceplans/contracts';
 import {
   deleteEventCalendarBlock, deleteEventProduct, eventRole, getEvent, getEventCalendarBlockEventId, getEventProductEventId, listEventCalendarBlocks,
-  listEventProducts, saveEventCalendarBlock, saveEventProduct, withContext,
+  listAllProducts, listEventProducts, saveEventCalendarBlock, saveEventProduct, withContext,
 } from '@miceplans/db';
 import { canEditEventItems } from '@miceplans/domain';
 import type { Pool, PoolClient } from '@miceplans/db';
@@ -22,6 +22,12 @@ export class EventListsService {
 
   private run<T>(user: AuthUser, fn: (db: PoolClient) => Promise<T>): Promise<T> {
     return withContext(this.pool, user, fn).catch((error) => mapDbError(error));
+  }
+
+  /** 모든 행사의 제작물 (제작물 추적 화면). 행사별 제작물 탭과 같이 내부 직원이면 볼 수 있다. */
+  async listAllProducts(user: AuthUser): Promise<EventProductDto[]> {
+    requireInternal(user);
+    return (await this.run(user, listAllProducts)).map((row) => eventProductDto.parse(row));
   }
 
   private async requireEditor(db: PoolClient, eventId: string) {

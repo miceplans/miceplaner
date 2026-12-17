@@ -16,6 +16,7 @@ import {
   canRequest,
   downloadDesignRequests,
   missingFields,
+  replacePartRows,
   type RequestRow,
   type Team,
 } from './event-products-model';
@@ -121,11 +122,13 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
   const pptInput = useRef<HTMLInputElement>(null);
 
   const visible = matchPart(rows, part);
+  // 파트 필터를 고르면 표 제목도 그 파트에 맞춘다. '전체'는 기존 이름(디자인 요청)을 쓴다.
+  const title = `${part === '전체' ? '디자인' : part} 요청`;
   const deletingRow = deletingId ? (rows.find((r) => r.id === deletingId) ?? null) : null;
 
   const replaceWith = (next: RequestRow[], source: string) => {
     if (!window.confirm(`${source}에서 ${next.length}개 항목을 불러옵니다. 현재 표 항목을 교체할까요?`)) return;
-    setRows(next);
+    setRows((list) => replacePartRows(list, part, next));
     toast.info(`${next.length}개 제작물을 불러왔습니다.`);
   };
   const importFile = async (file: File, kind: 'Excel' | 'PPT') => {
@@ -142,8 +145,8 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
     { icon: 'download', label: 'PPT 다운로드', action: exportPpt },
     { icon: 'download', label: 'CSV 다운로드', action: () => { downloadDesignRequests(eventName, visible); toast.info('파일을 다운로드했습니다.'); } },
     ...(canEdit ? [
-      { icon: 'ios-share', label: '임시 저장', action: () => { try { saveProductDraft(eventId, rows); toast.info('이 브라우저에 임시 저장했습니다.'); } catch { toast.error('임시 저장에 실패했습니다.'); } } },
-      { icon: 'ios-share', label: '임시 불러오기', action: () => { try { const saved = loadProductDraft(eventId); if (!saved) { toast.error('저장된 임시 항목이 없습니다.'); return; } replaceWith(saved.map((row) => ({ ...row, id: crypto.randomUUID() })), '임시 저장'); } catch { toast.error('임시 저장 파일을 읽지 못했습니다.'); } } },
+      { icon: 'ios-share', label: '임시 저장', action: () => { try { saveProductDraft(eventId, visible, part); toast.info('이 브라우저에 임시 저장했습니다.'); } catch { toast.error('임시 저장에 실패했습니다.'); } } },
+      { icon: 'ios-share', label: '임시 불러오기', action: () => { try { const saved = loadProductDraft(eventId, part); if (!saved) { toast.error('저장된 임시 항목이 없습니다.'); return; } replaceWith(saved.map((row) => ({ ...row, id: crypto.randomUUID() })), '임시 저장'); } catch { toast.error('임시 저장 파일을 읽지 못했습니다.'); } } },
       { icon: 'ios-share', label: 'Excel 불러오기', action: () => excelInput.current?.click() },
       { icon: 'ios-share', label: 'PPT 불러오기', action: () => pptInput.current?.click() },
     ] : []),
@@ -177,7 +180,7 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
   return (
     <section className="flex w-full flex-col gap-[12px]">
       <div className="flex items-center gap-[12px]">
-        <TableTitle>디자인 요청</TableTitle>
+        <TableTitle>{title}</TableTitle>
         {canEdit && <AddPropertyButton onAdd={cp.addProp} />}
         <span className="flex-1" />
         <MoreMenu actions={fileActions} />
@@ -190,7 +193,7 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
           </div>
         )}
       </div>
-      {!canEdit && <p className="m-0 text-sm text-fg-tertiary">행사 멤버만 디자인 요청을 추가·수정할 수 있습니다.</p>}
+      {!canEdit && <p className="m-0 text-sm text-fg-tertiary">행사 멤버만 {title}을 추가·수정할 수 있습니다.</p>}
       <input ref={excelInput} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file, 'Excel'); e.currentTarget.value = ''; }} />
       <input ref={pptInput} type="file" accept=".pptx" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file, 'PPT'); e.currentTarget.value = ''; }} />
       <div ref={tableRef} className="overflow-x-auto">
@@ -268,7 +271,12 @@ export function DesignRequestTable({ team, canEdit, part = '전체', eventName =
                       {cell}
                       {editing ? (
                         <>
-                          <Select aria-label="파트" value={r.part} onChange={(e) => update(r.id, { part: e.target.value })} options={PART_OPTIONS} size="lg" className="w-[90px] shrink-0" />
+                          {/* 파트별 탭에서는 그 파트의 요청만 쓴다. 잘못 분류된 항목은 진행상황 탭에서 옮긴다. */}
+                          {part === '전체' ? (
+                            <Select aria-label="파트" value={r.part} onChange={(e) => update(r.id, { part: e.target.value })} options={PART_OPTIONS} size="lg" className="w-[90px] shrink-0" />
+                          ) : (
+                            <span className={`${CELL} w-[90px] text-fg-secondary`}>{r.part}</span>
+                          )}
                           <Input aria-label="마감일" type="date" value={r.due} onChange={(e) => update(r.id, { due: e.target.value })} size="lg" className="w-[150px] shrink-0" />
                         </>
                       ) : (

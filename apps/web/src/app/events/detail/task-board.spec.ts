@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { EventItemDto } from '@miceplans/contracts';
 import { buildBoardItems, groupBoardItems, groupTasks, taskMeta } from './task-board';
 import type { CheckItem } from './event-checklist-model';
-import type { RequestRow } from './event-products-model';
 
 const item = (over: Partial<EventItemDto>): EventItemDto => ({
   id: crypto.randomUUID(),
@@ -12,7 +11,7 @@ const item = (over: Partial<EventItemDto>): EventItemDto => ({
   title: 't',
   description: '',
   part: null,
-  status: '할 일',
+  status: '할 일', cancelReason: '',
   startsOn: null,
   dueOn: null,
   startMinute: null,
@@ -81,20 +80,5 @@ describe('행사 상세의 통합 칸반', () => {
     expect(groups['검토 대기'].map((x) => x.title)).toEqual(['검토 업무']);
     expect(groups.보류.map((x) => x.title)).toEqual(['보류 업무']);
     expect(groups.완료.map((x) => x.title)).toEqual(['완료 업무']);
-  });
-
-  it('제작물을 승인 흐름에 맞는 칸반 열에 포함한다', () => {
-    const base: RequestRow = { id: 'p', name: '배너', part: '디자인', due: '', size: '', qty: '', material: '', vendor: '', contact: '', note: '', negotiating: false, status: 'draft' };
-    const products = [
-      base,
-      { ...base, id: 'review', name: '리플렛', status: 'pending' as const },
-      { ...base, id: 'done', name: '명찰', status: 'success' as const },
-      { ...base, id: 'hold', name: '현수막', status: 'reject' as const },
-    ];
-    const groups = groupBoardItems(buildBoardItems([], [], products));
-    expect(groups.진행[0]?.source).toBe('제작물');
-    expect(groups['검토 대기'][0]?.title).toBe('리플렛');
-    expect(groups.완료[0]?.title).toBe('명찰');
-    expect(groups.보류[0]?.title).toBe('현수막');
   });
 });

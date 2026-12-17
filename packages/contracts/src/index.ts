@@ -17,3 +17,5 @@ export * from './realtime';
 export * from './schedule-note';
 export * from './notice';
 export * from './partner';
+export * from './general-task';
+export * from './company-link';
