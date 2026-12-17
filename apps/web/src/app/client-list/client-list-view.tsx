@@ -1,6 +1,6 @@
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          'use client';
 
-import { useMemo, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Input, Select, StatusPill, createPersistedStore, toast, usePersisted, type StatusKey } from '@miceplans/ui';
 import {
@@ -75,6 +75,14 @@ function applyOrder(list: Client[], ids: string[]): Client[] {
   return [...ordered, ...list.filter((c) => !ids.includes(c.id))];
 }
 
+/** 방금 추가한 고객사를 추가한 순서대로 목록 끝에 둔다. 서버는 이름순으로 주므로 그대로 두면 입력 행에서 먼 곳에 끼어든다. */
+function pinToEnd(list: Client[], ids: string[]): Client[] {
+  const byId = new Map(list.map((c) => [c.id, c]));
+  return [...list.filter((c) => !ids.includes(c.id)), ...ids.map((id) => byId.get(id)).filter((c): c is Client => Boolean(c))];
+}
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 const accountLabel = (a: ClientAccountDto) => `${a.name} (${a.email})${a.companyName ? ` · 신청 회사: ${a.companyName}` : ''}`;
 
 export function ClientListView() {
@@ -86,8 +94,11 @@ export function ClientListView() {
   const accountsQuery = useClientAccountsList();
   const createClient = useDirectoryCreateClient();
   const linkAccount = useClientAccountsLink();
-  const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
+  /** 이번 방문에서 추가한 고객사 ID. 순서를 직접 바꾸면 비운다. */
+  const [recent, setRecent] = useState<string[]>([]);
+  const newNameRef = useRef<HTMLInputElement>(null);
+  const lastAddedRef = useRef<HTMLDivElement>(null);
   const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data]);
   const accountsByClient = useMemo(() => {
     const map = new Map<string, ClientAccountDto[]>();
@@ -100,7 +111,7 @@ export function ClientListView() {
     [clientsQuery.data, eventsQuery.data],
   );
   const [order, setOrder] = usePersisted(orderStore);
-  const clients = useMemo(() => applyOrder(base, order), [base, order]);
+  const clients = useMemo(() => pinToEnd(applyOrder(base, order), recent), [base, order, recent]);
   const loading = clientsQuery.isPending;
   const loadFailed = clientsQuery.isError || eventsQuery.isError;
   const [query, setQuery] = useState('');
@@ -110,20 +121,28 @@ export function ClientListView() {
     ? clients.filter((c) => [c.name, c.manager, c.event, ...(accountsByClient.get(c.id) ?? []).map((a) => a.name)].some((v) => v.toLowerCase().includes(q)))
     : clients;
 
-  const addClient = async () => {
-    const name = newName.trim();
-    if (!name || createClient.isPending) return;
-    if ((clientsQuery.data ?? []).some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) {
-      toast.error('[409] 이미 등록된 고객사입니다.');
-      return;
-    }
+  /** 목록을 받은 뒤에만 추가할 수 있다. 그 전에는 중복을 확인할 수 없다. */
+  const canAdd = clientsQuery.isSuccess;
+  const lastAdded = recent[recent.length - 1];
+  const isRegistered = (name: string) => (clientsQuery.data ?? []).some((c) => sameName(c.name, name));
+  const duplicated = newName.trim() !== '' && isRegistered(newName);
+
+  useEffect(() => {
+    if (lastAdded) lastAddedRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [lastAdded]);
+
+  /** 추가한 뒤에도 입력 행에 포커스를 두어 이어서 입력할 수 있게 한다. 실패하면 입력을 남긴다. 성공 토스트는 화면 아래 입력 행을 가리므로 띄우지 않고 새 행으로 알린다. */
+  const addClient = async (rawName: string) => {
+    const name = rawName.trim();
+    if (!name || !canAdd || createClient.isPending || isRegistered(name)) return;
     try {
       const created = await createClient.mutateAsync({ data: { name } });
       queryClient.setQueryData<ClientDto[]>(getDirectoryClientsQueryKey(), (old) => (old ? [...old, created] : old));
       void queryClient.invalidateQueries({ queryKey: getDirectoryClientsQueryKey() });
+      setRecent((ids) => [...ids, created.id]);
       setNewName('');
-      setAdding(false);
-      toast.info('고객사를 추가했습니다.');
+      setQuery('');
+      newNameRef.current?.focus({ preventScroll: true });
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : '[500] 고객사를 추가하지 못했습니다.');
     }
@@ -146,6 +165,7 @@ export function ClientListView() {
     if (!drag) return;
     const next = reorder(clients, clients.findIndex((client) => client.id === drag.from), clients.findIndex((client) => client.id === toId));
     setOrder(next.map((c) => c.id));
+    setRecent([]);
     setDrag(null);
   };
 
@@ -170,35 +190,10 @@ export function ClientListView() {
                 className="flex-1 bg-transparent text-xs"
               />
             </label>
-            {adding ? (
-              <form
-                className="flex items-center gap-[6px]"
-                onSubmit={(event) => { event.preventDefault(); void addClient(); }}
-              >
-                <Input
-                  size="sm"
-                  autoFocus
-                  value={newName}
-                  maxLength={200}
-                  onChange={(e) => setNewName(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Escape') { setAdding(false); setNewName(''); } }}
-                  placeholder="새 고객사명 입력"
-                  aria-label="새 고객사 이름"
-                  className="w-[200px]"
-                />
-                <button type="submit" disabled={!newName.trim() || createClient.isPending} className="h-[30px] rounded-sm bg-brand px-[12px] text-sm font-medium text-fg-inverse disabled:opacity-40">
-                  {createClient.isPending ? '추가 중…' : '추가'}
-                </button>
-                <button type="button" onClick={() => { setAdding(false); setNewName(''); }} className="h-[30px] rounded-sm border border-solid border-border px-[12px] text-sm text-fg">
-                  취소
-                </button>
-              </form>
-            ) : (
-              <button type="button" onClick={() => setAdding(true)} className="flex h-[30px] items-center gap-[6px] rounded-sm bg-brand px-[12px]">
-                <img alt="" src={`${A}/plus-icon.svg`} className="size-[13px]" />
-                <span className="whitespace-nowrap text-sm font-medium text-fg-inverse">고객사 추가</span>
-              </button>
-            )}
+            <button type="button" disabled={!canAdd} onClick={() => newNameRef.current?.focus()} className="flex h-[30px] items-center gap-[6px] rounded-sm bg-brand px-[12px] disabled:opacity-40">
+              <img alt="" src={`${A}/plus-icon.svg`} className="size-[13px]" />
+              <span className="whitespace-nowrap text-sm font-medium text-fg-inverse">고객사 추가</span>
+            </button>
           </div>
           {isAdmin && unlinked.length > 0 && (
             <div className="w-full rounded-md border border-solid border-border bg-surface-sunken px-[14px] py-[10px] text-xs text-fg-secondary">
@@ -218,6 +213,16 @@ export function ClientListView() {
             {(loading || loadFailed || rows.length === 0) && (
               <div className="flex h-[48px] w-full items-center px-[16px] text-sm text-fg-tertiary">
                 {loading ? '불러오는 중…' : loadFailed ? '고객사 목록을 불러오지 못했습니다.' : q ? '검색 결과가 없습니다.' : '등록된 고객사가 없습니다.'}
+                {canAdd && !loadFailed && q && !isRegistered(query) && (
+                  <button
+                    type="button"
+                    disabled={createClient.isPending}
+                    onClick={() => void addClient(query)}
+                    className="ml-[12px] min-w-0 truncate rounded-sm text-sm font-medium text-brand hover:underline disabled:opacity-40"
+                  >
+                    + &apos;{query.trim()}&apos; 고객사로 추가
+                  </button>
+                )}
               </div>
             )}
             {rows.map((c, i) => {
@@ -227,9 +232,10 @@ export function ClientListView() {
               return (
               <div
                 key={c.id}
+                ref={c.id === lastAdded ? lastAddedRef : undefined}
                 onDragOver={(event) => { allowDrop(event); if (drag && drag.over !== c.id) setDrag({ ...drag, over: c.id }); }}
                 onDrop={() => dropClient(c.id)}
-                className={`flex min-h-[48px] w-full shrink-0 items-center gap-[12px] px-[16px] ${i < rows.length - 1 ? 'border-b border-solid border-border' : ''} ${dragging ? 'opacity-40' : ''} ${over ? (clients.findIndex((client) => client.id === drag!.from) < clients.findIndex((client) => client.id === c.id) ? 'shadow-[inset_0_-2px_0_0_currentColor]' : 'shadow-[inset_0_2px_0_0_currentColor]') : ''}`}
+                className={`flex min-h-[48px] w-full shrink-0 scroll-mb-[56px] items-center gap-[12px] px-[16px] ${recent.includes(c.id) ? 'bg-surface-sunken' : ''} ${i < rows.length - 1 ? 'border-b border-solid border-border' : ''} ${dragging ? 'opacity-40' : ''} ${over ? (clients.findIndex((client) => client.id === drag!.from) < clients.findIndex((client) => client.id === c.id) ? 'shadow-[inset_0_-2px_0_0_currentColor]' : 'shadow-[inset_0_2px_0_0_currentColor]') : ''}`}
               >
                 <button
                   type="button"
@@ -309,6 +315,34 @@ export function ClientListView() {
               </div>
               );
             })}
+            {canAdd && (
+              <form
+                onSubmit={(event) => { event.preventDefault(); void addClient(newName); }}
+                className="sticky bottom-0 z-10 flex h-[48px] w-full shrink-0 items-center gap-[12px] rounded-b-lg border-t border-solid border-border bg-surface px-[16px] focus-within:shadow-[inset_0_0_0_1px_var(--color-fg-tertiary)]"
+              >
+                <span aria-hidden="true" className="flex size-[20px] shrink-0 items-center justify-center text-lg leading-none text-fg-tertiary">+</span>
+                <Input
+                  ref={newNameRef}
+                  variant="ghost"
+                  value={newName}
+                  maxLength={200}
+                  readOnly={createClient.isPending}
+                  onChange={(e) => setNewName(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { setNewName(''); e.currentTarget.blur(); } }}
+                  placeholder="새 고객사 이름을 입력하고 Enter"
+                  aria-label="새 고객사 이름"
+                  aria-invalid={duplicated}
+                  aria-describedby={duplicated ? 'new-client-error' : undefined}
+                  className="h-full w-[320px] shrink bg-transparent text-base font-semibold placeholder:font-normal"
+                />
+                {duplicated && <span id="new-client-error" role="status" className="shrink-0 text-xs text-error">이미 등록된 고객사입니다.</span>}
+                {newName.trim() !== '' && (
+                  <button type="submit" disabled={duplicated || createClient.isPending} className="h-[30px] shrink-0 rounded-sm bg-brand px-[12px] text-sm font-medium text-fg-inverse disabled:opacity-40">
+                    {createClient.isPending ? '추가 중…' : '추가'}
+                  </button>
+                )}
+              </form>
+            )}
           </div>
         </div>
       </div>
