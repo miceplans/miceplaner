@@ -1,6 +1,7 @@
 import XLSX from 'xlsx-js-style';
 import JSZip from 'jszip';
 import type { RequestRow, RequestStatus } from './event-products-model';
+import type { PartFilter } from './event-parts';
 
 const columns = [
   ['name', '품명'], ['part', '파트'], ['due', '마감일'], ['size', '사이즈'], ['qty', '수량'],
@@ -251,12 +252,19 @@ export async function importProductsPptx(file: File): Promise<RequestRow[]> {
   return rows;
 }
 
-export function saveProductDraft(eventId: string, rows: RequestRow[]) {
-  localStorage.setItem(`miceplans.product-draft.${eventId}`, JSON.stringify({ savedAt: new Date().toISOString(), rows }));
+const draftKey = (eventId: string, part: PartFilter) => `miceplans.product-draft.${eventId}${part === '전체' ? '' : `:${part}`}`;
+
+/** 임시 저장은 파트별로 따로 둔다. */
+export function saveProductDraft(eventId: string, rows: RequestRow[], part: PartFilter = '전체') {
+  localStorage.setItem(draftKey(eventId, part), JSON.stringify({ savedAt: new Date().toISOString(), rows }));
 }
-export function loadProductDraft(eventId: string): RequestRow[] | null {
-  const raw = localStorage.getItem(`miceplans.product-draft.${eventId}`);
-  if (!raw) return null;
+export function loadProductDraft(eventId: string, part: PartFilter = '전체'): RequestRow[] | null {
+  const raw = localStorage.getItem(draftKey(eventId, part));
+  if (!raw) {
+    // 파트를 나누기 전에 저장한 임시 항목에서는 이 파트의 행만 꺼낸다.
+    const rows = part === '전체' ? null : loadProductDraft(eventId)?.filter((row) => row.part === part);
+    return rows?.length ? rows : null;
+  }
   const data = JSON.parse(raw) as { rows?: unknown };
   if (!Array.isArray(data.rows)) throw new Error('저장된 임시 파일 형식이 올바르지 않습니다.');
   return data.rows as RequestRow[];

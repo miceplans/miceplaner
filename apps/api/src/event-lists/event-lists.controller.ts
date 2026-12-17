@@ -51,3 +51,16 @@ export class EventListsController {
     return this.lists.removeBlock(user, eventId, id);
   }
 }
+
+@ApiTags('event-lists')
+@Controller('products')
+export class ProductsController {
+  constructor(@Inject(EventListsService) private readonly lists: EventListsService) {}
+
+  @Get()
+  @ApiOperation({ summary: '모든 행사의 제작물 목록, 마감일 순 (내부 직원)', operationId: 'productsList' })
+  @Returns('EventProductDto', { array: true })
+  list(@Auth() user: AuthUser) {
+    return this.lists.listAllProducts(user);
+  }
+}

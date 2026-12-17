@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Select, StatusPill, Textarea, toast } from '@miceplans/ui';
 import { createPersistedStore, scopedStores } from '@miceplans/ui/persisted-store';
 import { AddPropertyButton, PROP_COL_WIDTH, PropCell, PropHeaderCell, useCustomProps } from './custom-props';
-import { matchPart, type PartFilter } from './event-parts';
+import { PART_FILTERS, matchPart, type PartFilter, type ProductPart } from './event-parts';
 import {
   CELL,
   HEAD,
@@ -28,8 +28,13 @@ const commentStoreOf = scopedStores((eventId) =>
   }),
 );
 
-/** 진행상황: 행사 전체 제작물의 현재 상태를 보여준다. 디자인팀은 행마다 의견을 보낼 수 있다. */
-export function ProgressTable({ team, part = '전체', eventId = 'default', rows: requestRows = [] }: { team: Team; part?: PartFilter; eventId?: string; rows?: RequestRow[] }) {
+const PART_OPTIONS = PART_FILTERS.filter((p): p is ProductPart => p !== '전체').map((p) => ({ value: p, label: p }));
+
+/**
+ * 진행상황: 행사 전체 제작물의 현재 상태를 보여준다. 디자인팀은 행마다 의견을 보낼 수 있다.
+ * onPartChange를 주면 파트를 잘못 고른 제작물을 다른 파트 탭으로 옮길 수 있다.
+ */
+export function ProgressTable({ team, part = '전체', eventId = 'default', rows: requestRows = [], onPartChange }: { team: Team; part?: PartFilter; eventId?: string; rows?: RequestRow[]; onPartChange?: (id: string, part: ProductPart) => void }) {
   const design = team === 'design';
   const cp = useCustomProps(`${eventId}:progress`);
   const [sort, setSort] = useState<ProgressSort>('완료일순');
@@ -72,10 +77,10 @@ export function ProgressTable({ team, part = '전체', eventId = 'default', rows
         </label>
       </div>
       <div className="overflow-x-auto">
-        <div className="flex flex-col" style={{ minWidth: 1240 + cp.props.length * PROP_COL_WIDTH }}>
+        <div className="flex flex-col" style={{ minWidth: 1260 + cp.props.length * PROP_COL_WIDTH }}>
           <div className={`flex items-center gap-[12px] rounded-t-lg px-[14px] py-[8px] ${HEAD}`}>
             <span className={`${CELL} w-[120px]`}>품명</span>
-            <span className={`${CELL} w-[70px]`}>파트</span>
+            <span className={`${CELL} w-[90px]`}>파트</span>
             <span className={`${CELL} w-[80px]`}>마감일</span>
             <span className={`${CELL} w-[80px]`}>완료일</span>
             <span className={`${CELL} w-[100px]`}>사이즈 <Required /></span>
@@ -97,7 +102,11 @@ export function ProgressTable({ team, part = '전체', eventId = 'default', rows
               <div key={r.id} className="flex flex-col items-start gap-[10px]">
                 <div className="flex items-center gap-[12px]">
                   <span className={`${CELL} w-[120px]`}><span title={r.name} className="truncate">{r.name}</span></span>
-                  <span className={`${CELL} w-[70px] text-fg-secondary`}>{r.part}</span>
+                  {onPartChange ? (
+                    <Select aria-label={`${r.name || '제작물'} 파트`} value={r.part} onChange={(e) => onPartChange(r.id, e.target.value as ProductPart)} options={PART_OPTIONS} size="sm" className="w-[90px] shrink-0" />
+                  ) : (
+                    <span className={`${CELL} w-[90px] text-fg-secondary`}>{r.part}</span>
+                  )}
                   <span className={`${CELL} w-[80px]`}>{r.due}</span>
                   <span className={`${CELL} w-[80px] ${r.doneAt ? '' : 'text-fg-tertiary'}`}>{r.doneAt ?? '—'}</span>
                   <span className={`${CELL} w-[100px]`}><span title={r.size} className="truncate">{r.size}</span></span>

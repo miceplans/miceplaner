@@ -179,7 +179,7 @@ export function LeaveRequestView() {
             <button type="submit" disabled={request.isPending || sent} className="h-[44px] w-full rounded-lg bg-fg text-base font-medium text-surface disabled:opacity-50">
               {request.isPending ? '제출 중…' : '제출'}
             </button>
-            {sent ? <p className="m-0 text-center text-sm text-fg-secondary">제출되었습니다.</p> : null}
+            {sent ? <p className="m-0 text-center text-sm text-fg-secondary">제출되어 승인되었습니다. 최고 관리자에게 알림이 갔고, 반려되면 알려 드립니다.</p> : null}
           </div>
         </form>
       </div>

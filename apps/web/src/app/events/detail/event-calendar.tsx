@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState, type Dispatch, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
-import { Dialog, Input, SegmentControl, Select, SidePeekPanel } from '@miceplans/ui';
+import { ConfirmDialog, Dialog, Input, SegmentControl, Select, SidePeekPanel } from '@miceplans/ui';
 import { createPersistedStore, usePersisted } from '@miceplans/ui/persisted-store';
 import type { CheckItem } from './event-checklist-model';
 import { useScheduleNoteStore } from '../../schedule-calendar/schedule-note-store';
@@ -96,6 +96,7 @@ export function EventCalendar({
   members,
   calEvents,
   onCalEventsChange,
+  canEdit,
 }: {
   eventId: string;
   /** 행사 대표색. 이 행사의 일정 블록 색으로 쓴다. */
@@ -107,6 +108,8 @@ export function EventCalendar({
   members: string[];
   calEvents: CalEvent[];
   onCalEventsChange: Dispatch<SetStateAction<CalEvent[]>>;
+  /** 행사 멤버와 Super Admin만 일정을 추가·삭제한다. */
+  canEdit: boolean;
 }) {
   const [{ view: calView, anchorDate: savedAnchor }, setCalPrefs] = usePersisted(calPrefsStore);
   const setCalView = (view: CalView) => setCalPrefs((prev) => ({ ...prev, view }));
@@ -117,6 +120,7 @@ export function EventCalendar({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [peekId, setPeekId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const peekStore = useScheduleNoteStore(eventId || null);
   const gridRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ id: string; x: number; y: number; origin: CalEvent; moved: boolean } | null>(null);
@@ -176,6 +180,15 @@ export function EventCalendar({
   );
   const calendarEvents = useMemo(() => [...calEvents, ...scheduleCalEvents], [calEvents, scheduleCalEvents]);
   const peekEvent = calendarEvents.find((x) => x.id === peekId) ?? null;
+  // 캘린더에서 직접 추가한 일정만 여기서 지운다. 스케줄 항목은 하위 할 일까지 지워지므로 위 스케줄 목록에서 지운다.
+  const canDelete = (e: CalEvent) => canEdit && e.source !== 'schedule';
+  const deletingEvent = calEvents.find((x) => x.id === deletingId) ?? null;
+  const removeCalEvent = (id: string) => {
+    onCalEventsChange((list) => list.filter((x) => x.id !== id));
+    setDeletingId(null);
+    setSelectedId(null);
+    setPeekId(null);
+  };
   const weekStartAbs = weekStartOf(anchor);
   const visibleDays = calView === 'Day' ? [anchor] : Array.from({ length: 7 }, (_, i) => weekStartAbs + i);
   const rangeStart = visibleDays[0]!;
@@ -220,10 +233,15 @@ export function EventCalendar({
           <h3 className="m-0 text-lg font-semibold text-fg">{calLabel}</h3>
           <button type="button" aria-label={`다음 ${unitLabel}`} onClick={() => moveCalendar(1)} className="flex size-[24px] items-center justify-center rounded-md hover:bg-surface-chip"><img alt="" src={`${A}/cal-next.svg`} className="size-[14px]" /></button>
           <button type="button" onClick={() => setAnchor(TODAY_INDEX)} className="h-[24px] rounded-md border border-solid border-border px-[8px] text-xs text-fg-secondary hover:bg-surface-sunken">오늘</button>
-          <button type="button" onClick={() => setCalDialog(true)} className="flex h-[24px] items-center gap-[4px] rounded-md bg-brand px-[8px] text-xs font-semibold text-fg-inverse hover:opacity-90">
-            <img alt="" src={`${A}/add.svg`} className="size-[12px]" />
-            일정 추가
-          </button>
+          {canEdit ? (
+            <>
+              <button type="button" onClick={() => setCalDialog(true)} className="flex h-[24px] items-center gap-[4px] rounded-md bg-brand px-[8px] text-xs font-semibold text-fg-inverse hover:opacity-90">
+                <img alt="" src={`${A}/add.svg`} className="size-[12px]" />
+                일정 추가
+              </button>
+              <span className="text-xs text-fg-tertiary max-lg:hidden">추가한 일정은 블록의 ×를 눌러 지웁니다.</span>
+            </>
+          ) : null}
           <span className="flex-1" />
           <SegmentControl options={CAL_VIEWS} value={calView} onChange={setCalView} size="sm" />
         </div>
@@ -344,6 +362,7 @@ export function EventCalendar({
                         onKeyDown={(ev) => {
                           if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSelectedId(e.id); setPeekId(e.id); }
                           if (e.source === 'schedule') return;
+                          if ((ev.key === 'Delete' || ev.key === 'Backspace') && canDelete(e)) { ev.preventDefault(); setDeletingId(e.id); return; }
                           const step = ev.key === 'ArrowDown' ? SNAP : ev.key === 'ArrowUp' ? -SNAP : 0;
                           const dayStep = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
                           if (!step && !dayStep) return;
@@ -368,7 +387,21 @@ export function EventCalendar({
                           dragging ? 'z-[5] cursor-grabbing shadow-card' : e.source === 'schedule' ? 'z-[3] cursor-pointer' : 'z-[3] cursor-grab transition-[top,left] duration-100'
                         } ${selected ? 'ring-2 ring-fg ring-offset-1' : 'focus-visible:ring-2 focus-visible:ring-fg'}`}
                       >
-                        <p className="m-0 flex items-center gap-[4px] text-[10px] font-bold"><span className="size-[4px] shrink-0 rounded-full bg-fg-inverse" /><span title={e.title} className="truncate">{e.title}</span></p>
+                        <p className={`m-0 flex items-center gap-[4px] text-[10px] font-bold ${canDelete(e) ? 'pr-[14px]' : ''}`}><span className="size-[4px] shrink-0 rounded-full bg-fg-inverse" /><span title={e.title} className="truncate">{e.title}</span></p>
+                        {canDelete(e) ? (
+                          <button
+                            type="button"
+                            aria-label={`${e.title} 일정 삭제`}
+                            title="일정 삭제"
+                            onPointerDown={(ev) => ev.stopPropagation()}
+                            onDoubleClick={(ev) => ev.stopPropagation()}
+                            onKeyDown={(ev) => ev.stopPropagation()}
+                            onClick={(ev) => { ev.stopPropagation(); setDeletingId(e.id); }}
+                            className="absolute right-[2px] top-[2px] flex size-[16px] items-center justify-center rounded-sm bg-black/25 text-xs leading-none text-fg-inverse hover:bg-black/50"
+                          >
+                            ×
+                          </button>
+                        ) : null}
                         {e.end - e.start >= 1 && <p className="m-0 mt-[1px] text-[8.5px] opacity-80">{formatRange(e.start, e.end)}</p>}
                       </div>
                     );
@@ -391,7 +424,17 @@ export function EventCalendar({
           members={members}
           storageKey={`event:${eventId}:${peekEvent.id}`}
           store={peekStore}
+          onDelete={canDelete(peekEvent) ? () => setDeletingId(peekEvent.id) : undefined}
           onClose={() => setPeekId(null)}
+        />
+      )}
+
+      {deletingEvent && (
+        <ConfirmDialog
+          title={`'${deletingEvent.title}' 일정을 삭제할까요?`}
+          body={`${dateOf(deletingEvent.day).getMonth() + 1}월 ${dateOf(deletingEvent.day).getDate()}일 ${formatRange(deletingEvent.start, deletingEvent.end)}`}
+          onConfirm={() => removeCalEvent(deletingEvent.id)}
+          onClose={() => setDeletingId(null)}
         />
       )}
     </>

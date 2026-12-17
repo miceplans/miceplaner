@@ -35,10 +35,12 @@ import type {
   ClientAccountDto,
   ClientApplicationDto,
   ClientDto,
+  CompanyLinkDto,
   CreateClientApplicationBody,
   CreateClientBody,
   CreateDocBody,
   CreateEventBody,
+  CreateGeneralTaskBody,
   CreateItemBody,
   CreateNoticeBody,
   DocPageDto,
@@ -52,6 +54,7 @@ import type {
   EventProductDto,
   EventsListParams,
   FileDto,
+  GeneralTaskDto,
   ImportExcelUploadBody,
   ImportJobDto,
   KnowledgeSearchParams,
@@ -59,6 +62,8 @@ import type {
   LeaveBalancesParams,
   LeaveListParams,
   LeaveRecordDto,
+  LeaveSlipDto,
+  LeaveWeekendWorkersParams,
   LinkClientAccountBody,
   ListEventFilesParams,
   LoginBody,
@@ -82,6 +87,7 @@ import type {
   RegisterBody,
   RequestLeaveBody,
   RescheduleItemBody,
+  SaveCompanyLinkBody,
   SaveDocBodyBody,
   SaveEventCalendarBlockBody,
   SaveEventProductBody,
@@ -97,12 +103,14 @@ import type {
   StaffAccountDto,
   TransferPmBody,
   UpdateEventBody,
+  UpdateGeneralTaskBody,
   UpdateItemBody,
   UpdateStaffAccountBody,
   UploadEventFileBody,
   UserDto,
   WeekendWorkBody,
   WeekendWorkDto,
+  WeekendWorkerDto,
   WikiRevisionDetailDto,
   WikiRevisionDto
 } from './model';
@@ -5118,7 +5126,7 @@ export const getLeaveRequestUrl = () => {
 }
 
 /**
- * @summary 휴가 신청 (본인 명의, 주말 불가, 반차는 하루)
+ * @summary 휴무계 제출 (본인 명의, 바로 승인, Super Admin에게 알림)
  */
 export const leaveRequest = async (requestLeaveBody: RequestLeaveBody, options?: Parameters<typeof http>[1]): Promise<LeaveRecordDto[]> => {
 
@@ -5183,7 +5191,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type LeaveRequestMutationError = unknown
     export type LeaveRequestMutationVariables = {data: RequestLeaveBody}
 
-    /** @summary 휴가 신청 (본인 명의, 주말 불가, 반차는 하루) */
+    /** @summary 휴무계 제출 (본인 명의, 바로 승인, Super Admin에게 알림) */
 export const useLeaveRequest = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveRequest>>, TError,LeaveRequestMutationVariables, TContext>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -5302,6 +5310,179 @@ export function useLeaveBalances<TData = Awaited<ReturnType<typeof leaveBalances
 
 
 
+
+export const getLeaveSlipsUrl = () => {
+
+
+
+
+  return `/leave/slips`
+}
+
+/**
+ * @summary 접수된 휴무계 (Super Admin은 전 직원, 그 외는 본인 것, 최근 100건)
+ */
+export const leaveSlips = async ( options?: Parameters<typeof http>[1]): Promise<LeaveSlipDto[]> => {
+
+  return http<LeaveSlipDto[]>(getLeaveSlipsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getLeaveSlipsQueryKey = () => {
+    return [
+    `/leave/slips`
+    ] as const;
+    }
+
+
+export const getLeaveSlipsQueryOptions = <TData = Awaited<ReturnType<typeof leaveSlips>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leaveSlips>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getLeaveSlipsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof leaveSlips>>> = ({ signal }) => leaveSlips({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof leaveSlips>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type LeaveSlipsQueryResult = NonNullable<Awaited<ReturnType<typeof leaveSlips>>>
+export type LeaveSlipsQueryError = unknown
+
+
+/** @summary 접수된 휴무계 (Super Admin은 전 직원, 그 외는 본인 것, 최근 100건) */
+export function useLeaveSlips<TData = Awaited<ReturnType<typeof leaveSlips>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof leaveSlips>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof leaveSlips>>,
+          TError,
+          Awaited<ReturnType<typeof leaveSlips>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 접수된 휴무계 (Super Admin은 전 직원, 그 외는 본인 것, 최근 100건) */
+export function useLeaveSlips<TData = Awaited<ReturnType<typeof leaveSlips>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leaveSlips>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof leaveSlips>>,
+          TError,
+          Awaited<ReturnType<typeof leaveSlips>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 접수된 휴무계 (Super Admin은 전 직원, 그 외는 본인 것, 최근 100건) */
+export function useLeaveSlips<TData = Awaited<ReturnType<typeof leaveSlips>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leaveSlips>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 접수된 휴무계 (Super Admin은 전 직원, 그 외는 본인 것, 최근 100건) */
+export function useLeaveSlips<TData = Awaited<ReturnType<typeof leaveSlips>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leaveSlips>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getLeaveSlipsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getLeaveRejectUrl = (id: string,) => {
+
+
+
+
+  return `/leave/slips/${id}/reject`
+}
+
+/**
+ * @summary 휴무계 반려 (Super Admin, 감사 로그, 신청자 알림)
+ */
+export const leaveReject = async (id: string, options?: Parameters<typeof http>[1]): Promise<LeaveSlipDto> => {
+
+  return http<LeaveSlipDto>(getLeaveRejectUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getLeaveRejectMutationKey = () => ['leaveReject'] as const;
+
+export const getLeaveRejectMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveReject>>, TError,LeaveRejectMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof leaveReject>>, TError,LeaveRejectMutationVariables, TContext> => {
+
+const mutationKey = getLeaveRejectMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof leaveReject>>, LeaveRejectMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  leaveReject(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LeaveRejectMutationResult = NonNullable<Awaited<ReturnType<typeof leaveReject>>>
+
+    export type LeaveRejectMutationError = unknown
+    export type LeaveRejectMutationVariables = {id: string}
+
+    /** @summary 휴무계 반려 (Super Admin, 감사 로그, 신청자 알림) */
+export const useLeaveReject = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveReject>>, TError,LeaveRejectMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof leaveReject>>,
+        TError,
+        LeaveRejectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLeaveRejectMutationOptions(options), queryClient);
+    }
 
 export const getLeaveCancelUrl = (id: string,) => {
 
@@ -5561,6 +5742,114 @@ export const useLeaveSetWeekendWork = <TError = unknown,
       > => {
       return useMutation(getLeaveSetWeekendWorkMutationOptions(options), queryClient);
     }
+
+export const getLeaveWeekendWorkersUrl = (params: LeaveWeekendWorkersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/leave/weekend-workers?${stringifiedParams}` : `/leave/weekend-workers`
+}
+
+/**
+ * @summary 그 달의 주말 근무자 (내부 직원 전체 조회)
+ */
+export const leaveWeekendWorkers = async (params: LeaveWeekendWorkersParams, options?: Parameters<typeof http>[1]): Promise<WeekendWorkerDto[]> => {
+
+  return http<WeekendWorkerDto[]>(getLeaveWeekendWorkersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getLeaveWeekendWorkersQueryKey = (params?: LeaveWeekendWorkersParams,) => {
+    return [
+    `/leave/weekend-workers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getLeaveWeekendWorkersQueryOptions = <TData = Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError = unknown>(params: LeaveWeekendWorkersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getLeaveWeekendWorkersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof leaveWeekendWorkers>>> = ({ signal }) => leaveWeekendWorkers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type LeaveWeekendWorkersQueryResult = NonNullable<Awaited<ReturnType<typeof leaveWeekendWorkers>>>
+export type LeaveWeekendWorkersQueryError = unknown
+
+
+/** @summary 그 달의 주말 근무자 (내부 직원 전체 조회) */
+export function useLeaveWeekendWorkers<TData = Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError = unknown>(
+ params: LeaveWeekendWorkersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof leaveWeekendWorkers>>,
+          TError,
+          Awaited<ReturnType<typeof leaveWeekendWorkers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 그 달의 주말 근무자 (내부 직원 전체 조회) */
+export function useLeaveWeekendWorkers<TData = Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError = unknown>(
+ params: LeaveWeekendWorkersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof leaveWeekendWorkers>>,
+          TError,
+          Awaited<ReturnType<typeof leaveWeekendWorkers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 그 달의 주말 근무자 (내부 직원 전체 조회) */
+export function useLeaveWeekendWorkers<TData = Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError = unknown>(
+ params: LeaveWeekendWorkersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 그 달의 주말 근무자 (내부 직원 전체 조회) */
+export function useLeaveWeekendWorkers<TData = Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError = unknown>(
+ params: LeaveWeekendWorkersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leaveWeekendWorkers>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getLeaveWeekendWorkersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getNoticesListUrl = () => {
 
@@ -8137,6 +8426,107 @@ export const useEventListsRemoveBlock = <TError = unknown,
       return useMutation(getEventListsRemoveBlockMutationOptions(options), queryClient);
     }
 
+export const getProductsListUrl = () => {
+
+
+
+
+  return `/products`
+}
+
+/**
+ * @summary 모든 행사의 제작물 목록, 마감일 순 (내부 직원)
+ */
+export const productsList = async ( options?: Parameters<typeof http>[1]): Promise<EventProductDto[]> => {
+
+  return http<EventProductDto[]>(getProductsListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getProductsListQueryKey = () => {
+    return [
+    `/products`
+    ] as const;
+    }
+
+
+export const getProductsListQueryOptions = <TData = Awaited<ReturnType<typeof productsList>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProductsListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof productsList>>> = ({ signal }) => productsList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof productsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ProductsListQueryResult = NonNullable<Awaited<ReturnType<typeof productsList>>>
+export type ProductsListQueryError = unknown
+
+
+/** @summary 모든 행사의 제작물 목록, 마감일 순 (내부 직원) */
+export function useProductsList<TData = Awaited<ReturnType<typeof productsList>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsList>>,
+          TError,
+          Awaited<ReturnType<typeof productsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 모든 행사의 제작물 목록, 마감일 순 (내부 직원) */
+export function useProductsList<TData = Awaited<ReturnType<typeof productsList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof productsList>>,
+          TError,
+          Awaited<ReturnType<typeof productsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 모든 행사의 제작물 목록, 마감일 순 (내부 직원) */
+export function useProductsList<TData = Awaited<ReturnType<typeof productsList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 모든 행사의 제작물 목록, 마감일 순 (내부 직원) */
+export function useProductsList<TData = Awaited<ReturnType<typeof productsList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof productsList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getProductsListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getPartnersListUrl = () => {
 
 
@@ -8741,4 +9131,696 @@ export const usePartnersRemoveField = <TError = unknown,
         TContext
       > => {
       return useMutation(getPartnersRemoveFieldMutationOptions(options), queryClient);
+    }
+
+export const getGeneralTasksListUrl = () => {
+
+
+
+
+  return `/general-tasks`
+}
+
+/**
+ * @summary 행사 없는 할 일 목록 (내부 직원)
+ */
+export const generalTasksList = async ( options?: Parameters<typeof http>[1]): Promise<GeneralTaskDto[]> => {
+
+  return http<GeneralTaskDto[]>(getGeneralTasksListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGeneralTasksListQueryKey = () => {
+    return [
+    `/general-tasks`
+    ] as const;
+    }
+
+
+export const getGeneralTasksListQueryOptions = <TData = Awaited<ReturnType<typeof generalTasksList>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof generalTasksList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGeneralTasksListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof generalTasksList>>> = ({ signal }) => generalTasksList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof generalTasksList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GeneralTasksListQueryResult = NonNullable<Awaited<ReturnType<typeof generalTasksList>>>
+export type GeneralTasksListQueryError = unknown
+
+
+/** @summary 행사 없는 할 일 목록 (내부 직원) */
+export function useGeneralTasksList<TData = Awaited<ReturnType<typeof generalTasksList>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof generalTasksList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof generalTasksList>>,
+          TError,
+          Awaited<ReturnType<typeof generalTasksList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 행사 없는 할 일 목록 (내부 직원) */
+export function useGeneralTasksList<TData = Awaited<ReturnType<typeof generalTasksList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof generalTasksList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof generalTasksList>>,
+          TError,
+          Awaited<ReturnType<typeof generalTasksList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 행사 없는 할 일 목록 (내부 직원) */
+export function useGeneralTasksList<TData = Awaited<ReturnType<typeof generalTasksList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof generalTasksList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 행사 없는 할 일 목록 (내부 직원) */
+export function useGeneralTasksList<TData = Awaited<ReturnType<typeof generalTasksList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof generalTasksList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGeneralTasksListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGeneralTasksCreateUrl = () => {
+
+
+
+
+  return `/general-tasks`
+}
+
+/**
+ * @summary 행사 없는 할 일 추가 (내부 직원)
+ */
+export const generalTasksCreate = async (createGeneralTaskBody: CreateGeneralTaskBody, options?: Parameters<typeof http>[1]): Promise<GeneralTaskDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<GeneralTaskDto>(getGeneralTasksCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createGeneralTaskBody)
+  }
+);}
+
+
+
+
+
+export const getGeneralTasksCreateMutationKey = () => ['generalTasksCreate'] as const;
+
+export const getGeneralTasksCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generalTasksCreate>>, TError,GeneralTasksCreateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof generalTasksCreate>>, TError,GeneralTasksCreateMutationVariables, TContext> => {
+
+const mutationKey = getGeneralTasksCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generalTasksCreate>>, GeneralTasksCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  generalTasksCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GeneralTasksCreateMutationResult = NonNullable<Awaited<ReturnType<typeof generalTasksCreate>>>
+    export type GeneralTasksCreateMutationBody = CreateGeneralTaskBody
+    export type GeneralTasksCreateMutationError = unknown
+    export type GeneralTasksCreateMutationVariables = {data: CreateGeneralTaskBody}
+
+    /** @summary 행사 없는 할 일 추가 (내부 직원) */
+export const useGeneralTasksCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generalTasksCreate>>, TError,GeneralTasksCreateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof generalTasksCreate>>,
+        TError,
+        GeneralTasksCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGeneralTasksCreateMutationOptions(options), queryClient);
+    }
+
+export const getGeneralTasksUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/general-tasks/${id}`
+}
+
+/**
+ * @summary 행사 없는 할 일 수정 (만든 사람·Super Admin, 담당자는 상태만, 담당자·마감일은 version 검사)
+ */
+export const generalTasksUpdate = async (id: string,
+    updateGeneralTaskBody: UpdateGeneralTaskBody, options?: Parameters<typeof http>[1]): Promise<GeneralTaskDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<GeneralTaskDto>(getGeneralTasksUpdateUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateGeneralTaskBody)
+  }
+);}
+
+
+
+
+
+export const getGeneralTasksUpdateMutationKey = () => ['generalTasksUpdate'] as const;
+
+export const getGeneralTasksUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generalTasksUpdate>>, TError,GeneralTasksUpdateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof generalTasksUpdate>>, TError,GeneralTasksUpdateMutationVariables, TContext> => {
+
+const mutationKey = getGeneralTasksUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generalTasksUpdate>>, GeneralTasksUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  generalTasksUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GeneralTasksUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof generalTasksUpdate>>>
+    export type GeneralTasksUpdateMutationBody = UpdateGeneralTaskBody
+    export type GeneralTasksUpdateMutationError = unknown
+    export type GeneralTasksUpdateMutationVariables = {id: string;data: UpdateGeneralTaskBody}
+
+    /** @summary 행사 없는 할 일 수정 (만든 사람·Super Admin, 담당자는 상태만, 담당자·마감일은 version 검사) */
+export const useGeneralTasksUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generalTasksUpdate>>, TError,GeneralTasksUpdateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof generalTasksUpdate>>,
+        TError,
+        GeneralTasksUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGeneralTasksUpdateMutationOptions(options), queryClient);
+    }
+
+export const getGeneralTasksRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/general-tasks/${id}`
+}
+
+/**
+ * @summary 행사 없는 할 일 삭제 (soft delete, 만든 사람·Super Admin)
+ */
+export const generalTasksRemove = async (id: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getGeneralTasksRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getGeneralTasksRemoveMutationKey = () => ['generalTasksRemove'] as const;
+
+export const getGeneralTasksRemoveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generalTasksRemove>>, TError,GeneralTasksRemoveMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof generalTasksRemove>>, TError,GeneralTasksRemoveMutationVariables, TContext> => {
+
+const mutationKey = getGeneralTasksRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generalTasksRemove>>, GeneralTasksRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  generalTasksRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GeneralTasksRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof generalTasksRemove>>>
+
+    export type GeneralTasksRemoveMutationError = unknown
+    export type GeneralTasksRemoveMutationVariables = {id: string}
+
+    /** @summary 행사 없는 할 일 삭제 (soft delete, 만든 사람·Super Admin) */
+export const useGeneralTasksRemove = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generalTasksRemove>>, TError,GeneralTasksRemoveMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof generalTasksRemove>>,
+        TError,
+        GeneralTasksRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGeneralTasksRemoveMutationOptions(options), queryClient);
+    }
+
+export const getCompanyLinksListUrl = () => {
+
+
+
+
+  return `/company-links`
+}
+
+/**
+ * @summary 회사 바로가기 목록 (내부 직원)
+ */
+export const companyLinksList = async ( options?: Parameters<typeof http>[1]): Promise<CompanyLinkDto[]> => {
+
+  return http<CompanyLinkDto[]>(getCompanyLinksListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompanyLinksListQueryKey = () => {
+    return [
+    `/company-links`
+    ] as const;
+    }
+
+
+export const getCompanyLinksListQueryOptions = <TData = Awaited<ReturnType<typeof companyLinksList>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companyLinksList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCompanyLinksListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof companyLinksList>>> = ({ signal }) => companyLinksList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof companyLinksList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CompanyLinksListQueryResult = NonNullable<Awaited<ReturnType<typeof companyLinksList>>>
+export type CompanyLinksListQueryError = unknown
+
+
+/** @summary 회사 바로가기 목록 (내부 직원) */
+export function useCompanyLinksList<TData = Awaited<ReturnType<typeof companyLinksList>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof companyLinksList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof companyLinksList>>,
+          TError,
+          Awaited<ReturnType<typeof companyLinksList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 회사 바로가기 목록 (내부 직원) */
+export function useCompanyLinksList<TData = Awaited<ReturnType<typeof companyLinksList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companyLinksList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof companyLinksList>>,
+          TError,
+          Awaited<ReturnType<typeof companyLinksList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 회사 바로가기 목록 (내부 직원) */
+export function useCompanyLinksList<TData = Awaited<ReturnType<typeof companyLinksList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companyLinksList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 회사 바로가기 목록 (내부 직원) */
+export function useCompanyLinksList<TData = Awaited<ReturnType<typeof companyLinksList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companyLinksList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCompanyLinksListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCompanyLinksCreateUrl = () => {
+
+
+
+
+  return `/company-links`
+}
+
+/**
+ * @summary 회사 바로가기 추가 (Super Admin)
+ */
+export const companyLinksCreate = async (saveCompanyLinkBody: SaveCompanyLinkBody, options?: Parameters<typeof http>[1]): Promise<CompanyLinkDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<CompanyLinkDto>(getCompanyLinksCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveCompanyLinkBody)
+  }
+);}
+
+
+
+
+
+export const getCompanyLinksCreateMutationKey = () => ['companyLinksCreate'] as const;
+
+export const getCompanyLinksCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof companyLinksCreate>>, TError,CompanyLinksCreateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof companyLinksCreate>>, TError,CompanyLinksCreateMutationVariables, TContext> => {
+
+const mutationKey = getCompanyLinksCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof companyLinksCreate>>, CompanyLinksCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  companyLinksCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompanyLinksCreateMutationResult = NonNullable<Awaited<ReturnType<typeof companyLinksCreate>>>
+    export type CompanyLinksCreateMutationBody = SaveCompanyLinkBody
+    export type CompanyLinksCreateMutationError = unknown
+    export type CompanyLinksCreateMutationVariables = {data: SaveCompanyLinkBody}
+
+    /** @summary 회사 바로가기 추가 (Super Admin) */
+export const useCompanyLinksCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof companyLinksCreate>>, TError,CompanyLinksCreateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof companyLinksCreate>>,
+        TError,
+        CompanyLinksCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompanyLinksCreateMutationOptions(options), queryClient);
+    }
+
+export const getCompanyLinksUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/company-links/${id}`
+}
+
+/**
+ * @summary 회사 바로가기 수정 (Super Admin, 마지막 저장 우선)
+ */
+export const companyLinksUpdate = async (id: string,
+    saveCompanyLinkBody: SaveCompanyLinkBody, options?: Parameters<typeof http>[1]): Promise<CompanyLinkDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<CompanyLinkDto>(getCompanyLinksUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveCompanyLinkBody)
+  }
+);}
+
+
+
+
+
+export const getCompanyLinksUpdateMutationKey = () => ['companyLinksUpdate'] as const;
+
+export const getCompanyLinksUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof companyLinksUpdate>>, TError,CompanyLinksUpdateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof companyLinksUpdate>>, TError,CompanyLinksUpdateMutationVariables, TContext> => {
+
+const mutationKey = getCompanyLinksUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof companyLinksUpdate>>, CompanyLinksUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  companyLinksUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompanyLinksUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof companyLinksUpdate>>>
+    export type CompanyLinksUpdateMutationBody = SaveCompanyLinkBody
+    export type CompanyLinksUpdateMutationError = unknown
+    export type CompanyLinksUpdateMutationVariables = {id: string;data: SaveCompanyLinkBody}
+
+    /** @summary 회사 바로가기 수정 (Super Admin, 마지막 저장 우선) */
+export const useCompanyLinksUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof companyLinksUpdate>>, TError,CompanyLinksUpdateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof companyLinksUpdate>>,
+        TError,
+        CompanyLinksUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompanyLinksUpdateMutationOptions(options), queryClient);
+    }
+
+export const getCompanyLinksRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/company-links/${id}`
+}
+
+/**
+ * @summary 회사 바로가기 삭제 (Super Admin, soft delete, 감사 로그)
+ */
+export const companyLinksRemove = async (id: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getCompanyLinksRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompanyLinksRemoveMutationKey = () => ['companyLinksRemove'] as const;
+
+export const getCompanyLinksRemoveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof companyLinksRemove>>, TError,CompanyLinksRemoveMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof companyLinksRemove>>, TError,CompanyLinksRemoveMutationVariables, TContext> => {
+
+const mutationKey = getCompanyLinksRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof companyLinksRemove>>, CompanyLinksRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  companyLinksRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompanyLinksRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof companyLinksRemove>>>
+
+    export type CompanyLinksRemoveMutationError = unknown
+    export type CompanyLinksRemoveMutationVariables = {id: string}
+
+    /** @summary 회사 바로가기 삭제 (Super Admin, soft delete, 감사 로그) */
+export const useCompanyLinksRemove = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof companyLinksRemove>>, TError,CompanyLinksRemoveMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof companyLinksRemove>>,
+        TError,
+        CompanyLinksRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompanyLinksRemoveMutationOptions(options), queryClient);
     }

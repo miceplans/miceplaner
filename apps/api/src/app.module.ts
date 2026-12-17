@@ -22,6 +22,8 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { ScheduleNotesModule } from './schedule-notes/schedule-notes.module';
 import { EventListsModule } from './event-lists/event-lists.module';
 import { PartnersModule } from './partners/partners.module';
+import { GeneralTasksModule } from './tasks/general-tasks.module';
+import { CompanyLinksModule } from './company-links/company-links.module';
 
 @Controller()
 class HealthController {
@@ -52,6 +54,8 @@ class HealthController {
     ScheduleNotesModule,
     EventListsModule,
     PartnersModule,
+    GeneralTasksModule,
+    CompanyLinksModule,
   ],
   controllers: [HealthController],
   providers: [

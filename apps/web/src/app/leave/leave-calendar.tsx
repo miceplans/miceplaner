@@ -6,7 +6,7 @@ import { Button, ConfirmDialog, Dialog, toast } from '@miceplans/ui';
 import { getToken } from '../../lib/api';
 import { LEAVE_KINDS, LEAVE_TODAY, compRemainingOf, type LeaveEmployee } from './data';
 import { leaveErrorText, useRefreshLeave, useWorkCheck } from './use-work-check';
-import { useDirectoryUsers, useLeaveCancel, useLeaveList } from '../../lib/api/generated/endpoints';
+import { useDirectoryUsers, useLeaveCancel, useLeaveList, useLeaveWeekendWorkers } from '../../lib/api/generated/endpoints';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const KIND_BY_ID = new Map(LEAVE_KINDS.map((k, i) => [k.kind, { ...k, order: i }]));
@@ -69,9 +69,21 @@ export function LeaveCalendar({ employees, me }: { employees: LeaveEmployee[]; m
   const users = useDirectoryUsers({ query: { enabled: getToken() !== null, staleTime: 60_000 } });
   const userNameById = useMemo(() => new Map((users.data ?? []).map((u) => [u.id, u.name])), [users.data]);
   const leaveList = useLeaveList({ year, month });
+  const weekendWorkers = useLeaveWeekendWorkers({ year, month });
 
   const workSet = useMemo(() => new Set(weekendWork), [weekendWork]);
   const nameById = useMemo(() => new Map(employees.map((e) => [e.id, e.name])), [employees]);
+
+  /** 날짜별 주말 근무자 이름. 내 이름을 맨 앞에 둔다. */
+  const workersByDate = useMemo(() => {
+    const map = new Map<string, { id: string; name: string }[]>();
+    for (const w of weekendWorkers.data ?? []) {
+      const name = userNameById.get(w.userId) ?? nameById.get(w.userId);
+      if (name) map.set(w.date, [...(map.get(w.date) ?? []), { id: w.userId, name }]);
+    }
+    for (const list of map.values()) list.sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id) || a.name.localeCompare(b.name, 'ko'));
+    return map;
+  }, [weekendWorkers.data, userNameById, nameById, me.id]);
 
   const recordsByDate = useMemo(() => {
     const map = new Map<string, Entry[]>();
@@ -163,12 +175,12 @@ export function LeaveCalendar({ employees, me }: { employees: LeaveEmployee[]; m
                   {day}
                 </span>
               ) : null}
-              {worked ? (
-                <span title={`${me.name} · 주말 근무`} className="flex w-full items-center gap-[4px] text-2xs font-medium text-brand-blue">
+              {(workersByDate.get(key) ?? []).map((w) => (
+                <span key={w.id} title={`${w.name} · 주말 근무`} className={`flex w-full items-center gap-[4px] text-2xs text-brand-blue ${w.id === me.id ? 'font-semibold' : 'font-medium'}`}>
                   <img alt="주말 근무" src="/assets/leave/work.svg" className="size-[14px] shrink-0" />
-                  <span className="min-w-px flex-1 truncate">근무</span>
+                  <span className="min-w-px flex-1 truncate">{w.name}</span>
                 </span>
-              ) : null}
+              ))}
               {list.map((r) => {
                 const body = (
                   <>

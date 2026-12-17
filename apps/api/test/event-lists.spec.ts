@@ -101,9 +101,13 @@ describe('행사 상세 목록 API (F-04)', () => {
     const seen = await api().get(`/events/${EVENT}/products`).set(as('staff')).expect(200);
     expect(seen.body).toHaveLength(1);
     await api().get(`/events/${EVENT}/products`).set(as('client')).expect(403);
+    const all = (await api().get('/products').set(as('staff')).expect(200)).body;
+    expect(all).toEqual(expect.arrayContaining([expect.objectContaining({ id: pid, eventId: EVENT })]));
+    await api().get('/products').set(as('client')).expect(403);
     await api().delete(`/events/${EVENT}/products/${pid}`).set(as('staff')).expect(403);
     await api().delete(`/events/${EVENT}/products/${pid}`).set(as('member')).expect(200);
     expect((await api().get(`/events/${EVENT}/products`).set(as('member')).expect(200)).body).toHaveLength(0);
+    expect((await api().get('/products').set(as('member')).expect(200)).body.map((p: { id: string }) => p.id)).not.toContain(pid);
   });
 
   it('캘린더 블록은 행사 멤버만 저장하고 시각 순서를 검사한다', async () => {

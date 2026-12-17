@@ -84,7 +84,7 @@ export function VideoSection({ eventId }: { eventId: string }) {
 
   return (
     <section className="flex w-full flex-col gap-[12px]">
-      <h2 className="m-0 text-lg font-semibold text-black">영상</h2>
+      <h2 className="m-0 text-lg font-semibold text-black">영상 사양</h2>
       <div className="overflow-x-auto">
         <div className="flex min-w-[1220px] flex-col">
           <div className={`flex items-center gap-[12px] rounded-t-lg px-[14px] py-[8px] ${HEAD}`}>

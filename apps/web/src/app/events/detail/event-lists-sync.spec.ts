@@ -5,7 +5,7 @@ import { blockBody, blockFromDto, diffRows, diffTrees, fromMinute, toMinute, tre
 
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const dto = (over: Partial<EventItemDto>): EventItemDto => ({
-  id: uid(1), eventId: uid(100), kind: 'program', parentId: null, title: 't', description: '', part: null, status: '할 일',
+  id: uid(1), eventId: uid(100), kind: 'program', parentId: null, title: 't', description: '', part: null, status: '할 일', cancelReason: '',
   startsOn: null, dueOn: null, startMinute: null, endMinute: null, assigneeId: null, clientVisible: false, version: 1,
   createdBy: uid(200), completedAt: null, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z', ...over,
 });

@@ -21,6 +21,14 @@ export async function listEventProducts(client: PoolClient, eventId: string): Pr
   return rows;
 }
 
+/** 모든 행사의 제작물. 삭제된 행사의 것은 뺀다(events의 RLS가 삭제된 행사를 감춘다). 마감일이 없으면 맨 뒤다. */
+export async function listAllProducts(client: PoolClient): Promise<EventProductRow[]> {
+  const { rows } = await client.query<EventProductRow>(
+    `SELECT ${PRODUCT_COLUMNS} FROM event_products WHERE deleted_at IS NULL AND event_id IN (SELECT id FROM events WHERE deleted_at IS NULL) ORDER BY due_on NULLS LAST, created_at, id`,
+  );
+  return rows;
+}
+
 /**
  * 없으면 만들고 있으면 덮어쓴다. 같은 id가 다른 행사에 있거나 삭제됐으면 undefined(충돌)다.
  * 권한이 없으면 RLS가 거부한다.

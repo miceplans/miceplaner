@@ -1,3 +1,5 @@
+import type { Role } from './roles';
+
 /** 명세 F-12: 휴가 형태와 차감 일수. 화면의 LEAVE_KINDS와 같다. */
 export const LEAVE_KINDS = ['full', 'comp', 'am-half', 'pm-half', 'am-quarter', 'pm-quarter'] as const;
 export type LeaveKind = (typeof LEAVE_KINDS)[number];
@@ -34,3 +36,8 @@ export const annualUsed = (uses: readonly LeaveUse[]): number => uses.filter((u)
 
 /** 대휴 사용 일수 합. */
 export const compUsed = (uses: readonly LeaveUse[]): number => uses.filter((u) => u.kind === 'comp').reduce((s, u) => s + leaveDays(u.kind), 0);
+
+/** 휴무계는 제출하면 바로 승인되고, 반려는 최고 관리자만 한다 (명세 F-12). */
+export const LEAVE_STATUSES = ['approved', 'rejected'] as const;
+export type LeaveStatus = (typeof LEAVE_STATUSES)[number];
+export const canRejectLeave = (role: Role): boolean => role === 'super_admin';

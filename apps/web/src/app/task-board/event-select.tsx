@@ -1,16 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { ALL, type EventOption } from './task-board-model';
+import { ALL, NO_EVENT, type EventOption } from './task-board-model';
 
-/** value는 행사 id(또는 ALL)다. 이름이 같은 행사가 있어도 구분되게 id로 고른다. */
+/** value는 행사 id(또는 ALL·NO_EVENT)다. 이름이 같은 행사가 있어도 구분되게 id로 고른다. */
 export function EventSelect({ value, onChange, events }: { value: string; onChange: (v: string) => void; events: EventOption[] }) {
   const [open, setOpen] = useState(false);
   const pick = (v: string) => {
     onChange(v);
     setOpen(false);
   };
-  const selectedName = events.find((e) => e.id === value)?.name ?? ALL;
+  const selectedName = value === NO_EVENT ? NO_EVENT : (events.find((e) => e.id === value)?.name ?? ALL);
   const item = 'flex w-full items-center gap-[8px] px-[12px] py-[8px] text-left text-base hover:bg-surface-chip';
   return (
     <div className="relative min-w-0">
@@ -31,6 +31,11 @@ export function EventSelect({ value, onChange, events }: { value: string; onChan
             <li>
               <button type="button" role="option" aria-selected={value === ALL} onClick={() => pick(ALL)} className={item}>
                 {ALL}
+              </button>
+            </li>
+            <li>
+              <button type="button" role="option" aria-selected={value === NO_EVENT} onClick={() => pick(NO_EVENT)} className={`${item} ${value === NO_EVENT ? 'text-brand' : 'text-fg'}`}>
+                {NO_EVENT}
               </button>
             </li>
             {events.map((e, i) => (

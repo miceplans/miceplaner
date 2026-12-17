@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LEAVE_KINDS, isWeekend } from '@miceplans/domain';
+import { LEAVE_KINDS, LEAVE_STATUSES, isWeekend } from '@miceplans/domain';
 import { isoDate, isoDateTime, uuid } from './common';
 
 export const leaveKind = z.enum(LEAVE_KINDS);
@@ -55,3 +55,25 @@ export type RequestLeaveBody = z.infer<typeof requestLeaveBody>;
 export const weekendWorkBody = z.object({ date: isoDate.refine(isWeekend, '주말 날짜여야 한다'), worked: z.boolean() });
 export type WeekendWorkBody = z.infer<typeof weekendWorkBody>;
 export const weekendWorkDto = z.object({ dates: z.array(isoDate) });
+
+/** 연차 캘린더의 주말 근무자. 내부 직원 모두에게 이름을 보여 준다 (2026-12-17 결정). */
+export const weekendWorkerDto = z.object({ userId: uuid, date: isoDate });
+export type WeekendWorkerDto = z.infer<typeof weekendWorkerDto>;
+export const listWeekendWorkersQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100), month: z.coerce.number().int().min(1).max(12) });
+export type ListWeekendWorkersQuery = z.infer<typeof listWeekendWorkersQuery>;
+
+/** 한 번에 제출한 휴무계 한 건. 제출하면 바로 승인이고 Super Admin이 건 단위로 반려한다. 일부 날짜를 취소하면 남은 날짜만 센다. */
+export const leaveSlipDto = z.object({
+  id: uuid,
+  userId: uuid,
+  kind: leaveKind,
+  startDate: isoDate,
+  endDate: isoDate,
+  days: z.number(),
+  reason: z.string(),
+  substituteId: uuid.nullable(),
+  status: z.enum(LEAVE_STATUSES),
+  createdAt: isoDateTime,
+  decidedAt: isoDateTime.nullable(),
+});
+export type LeaveSlipDto = z.infer<typeof leaveSlipDto>;

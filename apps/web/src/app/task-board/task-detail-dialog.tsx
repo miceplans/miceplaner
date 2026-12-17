@@ -62,9 +62,13 @@ export function TaskDetailDialog({
 
         <section className="flex flex-col gap-[8px] rounded-md bg-surface-sidebar p-[14px]">
           <h3 className={heading}>행사</h3>
-          <a href={`/events/detail?id=${encodeURIComponent(task.eventId)}`} className="text-base font-semibold break-words text-brand hover:underline">
-            {task.event} →
-          </a>
+          {task.eventId ? (
+            <a href={`/events/detail?id=${encodeURIComponent(task.eventId)}`} className="text-base font-semibold break-words text-brand hover:underline">
+              {task.event} →
+            </a>
+          ) : (
+            <span className="text-base text-fg-secondary">{task.event}</span>
+          )}
           {event ? (
             <dl className="m-0 flex flex-col gap-[6px]">
               {event.clientName ? <Row label="고객사">{event.clientName}</Row> : null}
@@ -77,9 +81,14 @@ export function TaskDetailDialog({
         <section className="flex flex-col gap-[8px]">
           <h3 className={heading}>할 일</h3>
           <dl className="m-0 flex flex-col gap-[6px]">
-            <Row label="일정">{task.schedule}</Row>
+            {task.schedule ? <Row label="일정">{task.schedule}</Row> : null}
             {task.parentTask ? <Row label="상위 할 일">{task.parentTask}</Row> : null}
             <Row label="상태">{task.status}</Row>
+            {task.status === '취소' ? (
+              <Row label="취소 사유">
+                <span className="whitespace-pre-wrap">{task.cancelReason || '적지 않음'}</span>
+              </Row>
+            ) : null}
             {task.part ? <Row label="파트">{task.part}</Row> : null}
             <Row label="담당자">{task.who || '미배정'}</Row>
             {task.startsOn ? <Row label="시작일">{fmtFullDate(task.startsOn)}</Row> : null}
