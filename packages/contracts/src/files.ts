@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { ROLES } from '@miceplans/domain';
 import { isoDateTime, uuid } from './common';
 
-export { FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES, MAX_FILE_MB } from './limits';
+export {
+  DOWNLOAD_RANGE_BYTES, FILE_CHUNK_TOO_LARGE_MESSAGE, FILE_TOO_LARGE_MESSAGE, FILE_UPLOAD_CHUNK_BYTES, LARGE_FILE_TOO_LARGE_MESSAGE,
+  MAX_FILE_BYTES, MAX_FILE_MB, MAX_LARGE_FILE_BYTES, MAX_LARGE_FILE_MB,
+} from './limits';
 
 export const fileStatus = z.enum(['pending', 'ready', 'failed']);
 
@@ -37,6 +40,45 @@ export type UploadFileFields = z.infer<typeof uploadFileFields>;
 /** 첨부 대상 항목 이동. null이면 행사 루트 첨부로 옮긴다. 같은 행사의 항목이어야 한다. */
 export const moveFileBody = z.object({ itemId: uuid.nullable() });
 export type MoveFileBody = z.infer<typeof moveFileBody>;
+
+// ── 4MB 초과 청크 업로드 ───────────────────────────────────────────────────
+// Vercel 본문 상한(4.5MB) 때문에 한 요청에 4MB를 넘길 수 없어, 브라우저가 조각으로 쪼개 세션 인증을 유지한
+// API 경유로 올리고 서버가 저장소에 조립해 저장한다. 저장소 자격 증명과 서명 URL은 브라우저에 주지 않는다(명세 F-10, 2026-12-17 확정).
+
+/** 업로드 시작. sizeBytes는 원본 파일의 정확한 크기다(완성 때 조각 합계와 맞아야 한다). */
+export const startFileUploadBody = z.object({
+  name: z.string().min(1).max(200),
+  sizeBytes: z.number().int().positive(),
+  mime: z.string().max(100).optional(),
+  itemId: uuid.nullable().optional(),
+});
+export type StartFileUploadBody = z.infer<typeof startFileUploadBody>;
+
+/** 업로드 시작 응답. uploadToken은 서버가 서명한 일회 용도 아닌 진행 토큰이며 저장소 자격 증명이 아니다. */
+export const startFileUploadResult = z.object({
+  uploadToken: z.string(),
+  chunkSizeBytes: z.number().int(),
+  maxFileBytes: z.number().int(),
+});
+export type StartFileUploadResult = z.infer<typeof startFileUploadResult>;
+
+/** 조각 업로드 쿼리. part는 1부터 시작하는 조각 번호다. */
+export const fileUploadPartQuery = z.object({
+  token: z.string().min(1),
+  part: z.coerce.number().int().min(1),
+});
+export type FileUploadPartQuery = z.infer<typeof fileUploadPartQuery>;
+
+/** 업로드 중단·완료에 쓰는 토큰 쿼리. */
+export const fileUploadTokenQuery = z.object({ token: z.string().min(1) });
+export type FileUploadTokenQuery = z.infer<typeof fileUploadTokenQuery>;
+
+/** 업로드 완성. 서버가 조각을 모아 원본을 저장하고 event_files를 만들며 변환 작업을 넣는다. */
+export const completeFileUploadBody = z.object({ uploadToken: z.string().min(1) });
+export type CompleteFileUploadBody = z.infer<typeof completeFileUploadBody>;
+
+export const fileUploadPartResult = z.object({ receivedBytes: z.number().int() });
+export type FileUploadPartResult = z.infer<typeof fileUploadPartResult>;
 
 // ── 작업 큐(pg-boss) 입력 ─────────────────────────────────────────────────
 // 작업 입력에는 처리 대상과 함께 워크스페이스·실행 주체를 담아 worker가 같은 RLS 원칙으로 실행하게 한다 (ADR 0001).

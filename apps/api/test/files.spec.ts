@@ -1,10 +1,12 @@
 import 'reflect-metadata';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHmac } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { SignJWT } from 'jose';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES } from '@miceplans/contracts';
+import { FILE_CHUNK_TOO_LARGE_MESSAGE, FILE_TOO_LARGE_MESSAGE, LARGE_FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES } from '@miceplans/contracts';
 import { connectTestAdmin, type TestAdmin } from '@miceplans/db/testing';
 import { EMBEDDING_DIM, type Embedder } from '@miceplans/knowledge/embed';
 import { storeFromEnv } from '@miceplans/storage';
@@ -152,6 +154,157 @@ describe('파일 조회·다운로드·삭제', () => {
     expect((await admin.query(`SELECT deleted_at FROM event_docs WHERE id = $1`, [docId])).rows[0]!.deleted_at).not.toBeNull();
     expect((await admin.query(`SELECT 1 FROM audit_log WHERE action = 'file.delete' AND event_id = $1`, [EVENT])).rowCount).toBe(1);
     await api().delete(`/files/${fileId}`).set(as('pm')).expect(404);
+  });
+});
+
+describe('4MB 초과 청크 업로드와 범위 다운로드 (명세 F-10)', () => {
+  const big = Buffer.alloc(MAX_FILE_BYTES + 12345, 97); // 4MB + 12345B (조각 2개)
+  const startUpload = (user: keyof typeof U, body: object) => api().post(`/events/${EVENT}/files/uploads`).set(as(user)).send(body);
+  const putPart = (user: keyof typeof U, token: string, part: number, buf: Buffer) =>
+    api().put(`/files/uploads/part?token=${encodeURIComponent(token)}&part=${part}`).set(as(user)).set('content-type', 'application/octet-stream').send(buf);
+  const complete = (user: keyof typeof U, token: string) => api().post('/files/uploads/complete').set(as(user)).send({ uploadToken: token });
+  const abort = (user: keyof typeof U, token: string) => api().delete(`/files/uploads?token=${encodeURIComponent(token)}`).set(as(user));
+
+  const chunkedUpload = async (user: keyof typeof U, name: string, buf: Buffer) => {
+    const started = (await startUpload(user, { name, sizeBytes: buf.length }).expect(201)).body;
+    const totalParts = Math.ceil(buf.length / started.chunkSizeBytes);
+    for (let part = 1; part <= totalParts; part++) {
+      await putPart(user, started.uploadToken, part, buf.subarray((part - 1) * started.chunkSizeBytes, Math.min(part * started.chunkSizeBytes, buf.length))).expect(200);
+    }
+    return (await complete(user, started.uploadToken).expect(201)).body as { id: string; sizeBytes: number };
+  };
+
+  it('PM이 조각으로 올려 완성하면 pending 파일이 만들어지고 원본이 압축 없이 저장되며 조각은 지워진다', async () => {
+    const started = await startUpload('pm', { name: '대용량.txt', sizeBytes: big.length }).expect(201);
+    expect(started.body).toMatchObject({ chunkSizeBytes: MAX_FILE_BYTES, maxFileBytes: 50 * 1024 * 1024 });
+    const token = started.body.uploadToken;
+    await putPart('pm', token, 1, big.subarray(0, MAX_FILE_BYTES)).expect(200);
+    await putPart('pm', token, 2, big.subarray(MAX_FILE_BYTES)).expect(200);
+    const done = await complete('pm', token).expect(201);
+    expect(done.body).toMatchObject({ name: '대용량.txt', status: 'pending', sizeBytes: big.length, uploadedBy: U.pm });
+
+    const row = (await admin.query(`SELECT storage_key FROM event_files WHERE id = $1`, [done.body.id])).rows[0]!;
+    // 대용량 원본은 범위 다운로드를 위해 gzip 없이 그대로 저장된다.
+    expect(readFileSync(join(process.env.FILES_DIR!, row.storage_key as string))).toEqual(big);
+    expect(await storeFromEnv()!.list((row.storage_key as string).replace(/^events\/([^/]+)\//, "events/.parts/$1/"))).toEqual([]);
+    expect((await admin.query(`SELECT 1 FROM pgboss.job WHERE name = 'parse-file' AND data->>'fileId' = $1`, [done.body.id])).rowCount).toBe(1);
+  });
+
+  it('완료 재시도는 같은 파일을 돌려주고 행을 두 개 만들지 않는다', async () => {
+    const started = (await startUpload('pm', { name: '재시도.txt', sizeBytes: 11 }).expect(201)).body;
+    await putPart('pm', started.uploadToken, 1, Buffer.from('hello world')).expect(200);
+    const first = (await complete('pm', started.uploadToken).expect(201)).body;
+    const second = (await complete('pm', started.uploadToken).expect(201)).body;
+    expect(second.id).toBe(first.id);
+    expect((await admin.query(`SELECT count(*)::int AS n FROM event_files WHERE id = $1`, [first.id])).rows[0]!.n).toBe(1);
+  });
+
+  it('멤버·스태프·Client는 시작할 수 없다', async () => {
+    for (const user of ['member', 'staff', 'client'] as const) {
+      await startUpload(user, { name: 'x.txt', sizeBytes: 5 }).expect(403);
+    }
+  });
+
+  it('50MB 상한과 지원 형식을 시작 때 검사한다', async () => {
+    const tooBig = await startUpload('pm', { name: 'big.txt', sizeBytes: 50 * 1024 * 1024 + 1 }).expect(413);
+    expect(tooBig.body.message).toBe(LARGE_FILE_TOO_LARGE_MESSAGE);
+    await startUpload('pm', { name: 'run.exe', sizeBytes: 5 }).expect(400);
+    await startUpload('pm', { name: '확장자없음', sizeBytes: 5 }).expect(400);
+  });
+
+  it('다른 사용자는 조각을 이어 올리거나 완료·중단할 수 없고 위조 토큰은 거부한다', async () => {
+    const started = (await startUpload('pm', { name: '소유.txt', sizeBytes: 5 }).expect(201)).body;
+    await putPart('member', started.uploadToken, 1, Buffer.from('hello')).expect(403);
+    await complete('member', started.uploadToken).expect(403);
+    await abort('member', started.uploadToken).expect(403);
+    await putPart('pm', 'forged.token.value', 1, Buffer.from('hello')).expect(400);
+  });
+
+  it('조각 크기와 번호를 검사한다', async () => {
+    const started = (await startUpload('pm', { name: '검사.txt', sizeBytes: 10 }).expect(201)).body;
+    const over = await putPart('pm', started.uploadToken, 1, Buffer.alloc(MAX_FILE_BYTES + 1, 97)).expect(413);
+    expect(over.body.message).toBe(FILE_CHUNK_TOO_LARGE_MESSAGE);
+    await putPart('pm', started.uploadToken, 2, Buffer.from('0123456789')).expect(400); // 이 파일의 조각은 1개뿐
+  });
+
+  it('빠진 조각이거나 합계가 신고 크기와 다를 때 완료를 거부한다', async () => {
+    const missing = (await startUpload('pm', { name: '빠짐.txt', sizeBytes: big.length }).expect(201)).body;
+    await putPart('pm', missing.uploadToken, 1, big.subarray(0, MAX_FILE_BYTES)).expect(200);
+    const gap = await complete('pm', missing.uploadToken).expect(400);
+    expect(gap.body.message).toContain('조각 2');
+
+    const mismatch = (await startUpload('pm', { name: '불일치.txt', sizeBytes: big.length }).expect(201)).body;
+    await putPart('pm', mismatch.uploadToken, 1, big.subarray(0, MAX_FILE_BYTES)).expect(200);
+    await putPart('pm', mismatch.uploadToken, 2, big.subarray(MAX_FILE_BYTES, MAX_FILE_BYTES + 10)).expect(200);
+    const wrong = await complete('pm', mismatch.uploadToken).expect(400);
+    expect(wrong.body.message).toContain('신고한 크기');
+  });
+
+  it('중단하면 조각을 지우고 완료할 수 없다', async () => {
+    const started = (await startUpload('pm', { name: '중단.txt', sizeBytes: 5 }).expect(201)).body;
+    await putPart('pm', started.uploadToken, 1, Buffer.from('hello')).expect(200);
+    await abort('pm', started.uploadToken).expect(204);
+    await complete('pm', started.uploadToken).expect(400);
+  });
+
+  it('대용량 원본은 범위 요청으로 나눠 받고 범위 밖·초과는 거부한다', async () => {
+    const file = await chunkedUpload('pm', '범위.txt', big);
+    const get = (range: string | undefined) =>
+      api().get(`/files/${file.id}/download`).set(as('pm')).set(range ? { range } : {}).buffer(true).parse((r, cb) => { const chunks: Buffer[] = []; r.on('data', (c) => chunks.push(c)); r.on('end', () => { const body = Buffer.concat(chunks); cb(null, (r.headers['content-type'] ?? '').includes('json') ? JSON.parse(body.toString('utf8')) : body); }); });
+
+    const whole = await get(undefined).expect(413);
+    expect(whole.body.message).toContain('범위(Range)');
+
+    const first = await get(`bytes=0-${MAX_FILE_BYTES - 1}`).expect(206);
+    expect(first.headers['content-range']).toBe(`bytes 0-${MAX_FILE_BYTES - 1}/${big.length}`);
+    expect(first.headers['accept-ranges']).toBe('bytes');
+    expect(first.body as Buffer).toEqual(big.subarray(0, MAX_FILE_BYTES));
+
+    const rest = await get(`bytes=${MAX_FILE_BYTES}-${big.length - 1}`).expect(206);
+    expect(rest.body as Buffer).toEqual(big.subarray(MAX_FILE_BYTES));
+    expect(Buffer.concat([first.body as Buffer, rest.body as Buffer])).toEqual(big);
+
+    await get(`bytes=0-${MAX_FILE_BYTES}`).expect(413); // 4MB를 넘는 범위
+    const beyond = await get(`bytes=${big.length}-`).expect(416); // 파일 크기를 벗어난 시작
+    expect(beyond.headers['content-range']).toBe(`bytes */${big.length}`); // RFC 7233
+  });
+
+  it('gzip 매직으로 시작하는 원본도 청크 업로드와 범위 다운로드가 바이트 그대로 유지한다', async () => {
+    // gzip 데이터를 지원 형식 이름으로 바꿔 올리는 경우: 저장·조립·다운로드 모두 바이트 그대로여야 한다.
+    const content = gzipSync(Buffer.from('압축 파일 내용'));
+    expect(content[0]).toBe(0x1f);
+    expect(content[1]).toBe(0x8b);
+    const file = await chunkedUpload('pm', '압축.txt', content);
+    const row = (await admin.query(`SELECT storage_key FROM event_files WHERE id = $1`, [file.id])).rows[0]!;
+    expect(readFileSync(join(process.env.FILES_DIR!, row.storage_key as string))).toEqual(content);
+    const res = await api().get(`/files/${file.id}/download`).set(as('pm')).set('range', `bytes=0-${content.length - 1}`).buffer(true).parse((r, cb) => { const chunks: Buffer[] = []; r.on('data', (c) => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks))); }).expect(206);
+    expect(res.body as Buffer).toEqual(content);
+  });
+
+  it('동시 완성 요청은 하나의 파일만 남기고 원본 객체를 지우지 않는다', async () => {
+    const started = (await startUpload('pm', { name: '동시.txt', sizeBytes: 11 }).expect(201)).body;
+    await putPart('pm', started.uploadToken, 1, Buffer.from('hello world')).expect(200);
+    const [a, b] = await Promise.all([complete('pm', started.uploadToken), complete('pm', started.uploadToken)]);
+    expect(a.status).toBe(201);
+    expect(b.status).toBe(201);
+    expect(a.body.id).toBe(b.body.id);
+    expect((await admin.query(`SELECT count(*)::int AS n FROM event_files WHERE id = $1`, [a.body.id])).rows[0]!.n).toBe(1);
+    const row = (await admin.query(`SELECT storage_key FROM event_files WHERE id = $1`, [a.body.id])).rows[0]!;
+    expect(readFileSync(join(process.env.FILES_DIR!, row.storage_key as string))).toEqual(Buffer.from('hello world'));
+  });
+
+  it('만료된 진행 토큰은 거부한다', async () => {
+    const body = Buffer.from(JSON.stringify({ k: `events/${EVENT}/expired`, p: `events/.parts/${EVENT}/expired`, ev: EVENT, n: '만료.txt', m: '', s: 5, i: null, u: U.pm, x: Date.now() - 1000 })).toString('base64url');
+    const token = `${body}.${createHmac('sha256', process.env.JWT_SECRET!).update(body).digest('base64url')}`;
+    await putPart('pm', token, 1, Buffer.from('hello')).expect(400);
+    await complete('pm', token).expect(400);
+  });
+
+  it('gzip으로 저장된 작은 파일도 범위 요청으로 받을 수 있다', async () => {
+    const file = (await upload('pm', '작은.txt', '공유할 본문').expect(201)).body;
+    const res = await api().get(`/files/${file.id}/download`).set(as('pm')).set("range", "bytes=0-2").buffer(true).parse((r, cb) => { const chunks: Buffer[] = []; r.on('data', (c) => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks))); }).expect(206);
+    expect(res.headers['content-range']).toBe('bytes 0-2/16');
+    expect((res.body as Buffer).toString('utf8')).toBe("공");
   });
 });
 

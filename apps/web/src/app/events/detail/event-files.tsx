@@ -5,9 +5,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@miceplans/ui';
 import Link from 'next/link';
 import type { FileDto } from '@miceplans/contracts';
-import { FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES, MAX_FILE_MB } from '@miceplans/contracts/limits';
+import { LARGE_FILE_TOO_LARGE_MESSAGE, MAX_LARGE_FILE_BYTES, MAX_LARGE_FILE_MB } from '@miceplans/contracts/limits';
 import { ApiError, getToken } from '@/lib/api';
 import { docPreview } from '@/lib/doc-preview';
+import { downloadLargeFile, isLargeFile, uploadLargeFile } from '@/lib/api/large-files';
 import { clearLegacySheet, readLegacySheet } from './legacy-info-sheet';
 import { downloadFile, getListEventFilesQueryKey, useDeleteFile, useListEventFiles, useUploadEventFile } from '@/lib/api/generated/endpoints';
 
@@ -17,9 +18,10 @@ const ACCEPT = EXTENSIONS.map((e) => `.${e}`).join(',');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const POLL_MS = 3000;
 
-/** 토큰이 헤더에 있어야 해서 링크 대신 받아서 저장한다. */
-async function saveFile(file: Pick<FileDto, 'id' | 'name'>): Promise<void> {
-  const url = URL.createObjectURL(await downloadFile(file.id));
+/** 토큰이 헤더에 있어야 해서 링크 대신 받아서 저장한다. 4MB를 넘으면 범위 요청으로 나눠 받는다. */
+async function saveFile(file: Pick<FileDto, 'id' | 'name' | 'sizeBytes'>): Promise<void> {
+  const blob = isLargeFile(file.sizeBytes) ? await downloadLargeFile(file) : await downloadFile(file.id);
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = file.name;
@@ -31,15 +33,15 @@ async function saveFile(file: Pick<FileDto, 'id' | 'name'>): Promise<void> {
 const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
 const extOf = (name: string) => (name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
 
-/** 보내기 전에 막을 수 있는 오류. 서버도 같은 기준(413·415)으로 거부한다. */
+/** 보내기 전에 막을 수 있는 오류. 서버도 같은 기준(413·415)으로 거부한다. 4MB 초과 50MB 이하는 청크 경로로 본다. */
 function precheck(file: File): string | null {
   if (!EXTENSIONS.includes(extOf(file.name))) return `[415] 지원하지 않는 형식입니다 (${EXTENSIONS.join(', ')}).`;
-  if (file.size > MAX_FILE_BYTES) return FILE_TOO_LARGE_MESSAGE;
+  if (file.size > MAX_LARGE_FILE_BYTES) return LARGE_FILE_TOO_LARGE_MESSAGE;
   return null;
 }
 
 /** 화면에만 있는 업로드 행. 올리는 중이거나 실패한 파일을 목록 위에 남겨 결과가 묻히지 않게 한다. */
-type Pending = { key: string; name: string; size: number; error?: string };
+type Pending = { key: string; name: string; size: number; error?: string; progress?: number };
 
 /**
  * 행사 자료 파일(명세 F-10). 올린 파일은 서버가 Markdown으로 변환해 위키 검색과 AI 출처에 포함한다.
@@ -83,8 +85,11 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
       const error = precheck(file);
       setPending((list) => [...list, { key, name: file.name, size: file.size, error: error ?? undefined }]);
       if (error) continue;
-      void upload
-        .mutateAsync({ eventId, data: { file } })
+      // 4MB를 넘으면 청크 경로로 올린다. 진행률을 올려 큰 파일이 멈춘 것처럼 보이지 않게 한다.
+      const run = isLargeFile(file.size)
+        ? uploadLargeFile(eventId, file, (sent) => setPending((list) => list.map((p) => (p.key === key ? { ...p, progress: sent } : p))))
+        : upload.mutateAsync({ eventId, data: { file } });
+      void run
         .then(async () => {
           await refresh();
           setPending((list) => list.filter((p) => p.key !== key));
@@ -155,7 +160,7 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
             />
             <button
               type="button"
-              title={`${EXTENSIONS.join(', ')} · 최대 ${MAX_FILE_MB}MB`}
+              title={`${EXTENSIONS.join(', ')} · 최대 ${MAX_LARGE_FILE_MB}MB`}
               onClick={() => input.current?.click()}
               className="h-[26px] rounded-sm px-[8px] text-xs font-medium text-brand hover:bg-brand-tint"
             >
@@ -181,7 +186,7 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
 
       {empty && (
         <p className="border-0 border-t border-solid border-border px-[12px] py-[10px] text-2xs text-fg-tertiary">
-          {canManage ? `파일을 끌어 놓거나 추가하세요 · 최대 ${MAX_FILE_MB}MB` : '올린 파일이 없습니다.'}
+          {canManage ? `파일을 끌어 놓거나 추가하세요 · 최대 ${MAX_LARGE_FILE_MB}MB` : '올린 파일이 없습니다.'}
         </p>
       )}
 
@@ -196,7 +201,9 @@ export function EventFiles({ eventId, canManage }: { eventId: string; canManage:
                   <button type="button" aria-label={`${p.name} 닫기`} onClick={() => setPending((list) => list.filter((x) => x.key !== p.key))} className={action}>✕</button>
                 </>
               ) : (
-                <span role="status" className="shrink-0 text-2xs text-fg-tertiary">올리는 중…</span>
+                <span role="status" className="shrink-0 text-2xs text-fg-tertiary">
+                  {p.progress !== undefined ? `올리는 중… ${Math.min(100, Math.round((p.progress / p.size) * 100))}%` : '올리는 중…'}
+                </span>
               )}
             </li>
           ))}

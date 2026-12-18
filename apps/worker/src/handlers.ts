@@ -21,6 +21,10 @@ export type Deps = {
 /** 사용자에게 보이는 실패 사유는 짧게 자른다. */
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
 
+/** 원본 바이트를 행의 저장 형식대로 정확히 읽는다. 압축이면 투명하게 풀고, 아니면 바이트 그대로 읽는다. */
+const readOriginal = async (store: ObjectStore, key: string, storageCompressed: boolean): Promise<Uint8Array | undefined> =>
+  storageCompressed ? store.get(key) : store.getStored(key);
+
 /**
  * 원본을 읽어 Markdown으로 바꾸고 변환 문서·색인·상태를 한 트랜잭션에서 기록한다.
  * 작업 입력의 주체(업로더) 권한으로 실행하므로 그 사이 권한을 잃었다면 파일이 보이지 않아 건너뛴다.
@@ -31,7 +35,7 @@ export function parseFileHandler(deps: Deps) {
     if (!file || file.status === 'ready') return; // 삭제됐거나 이미 처리됨 (재시도 안전)
     const fail = (message: string) => withContext(deps.pool, ctx, (db) => markFile(db, fileId, { status: 'failed', error: message }));
     try {
-      const bytes = await deps.store.get(file.storageKey);
+      const bytes = await readOriginal(deps.store, file.storageKey, file.storageCompressed);
       if (!bytes) throw new UnsupportedFileError('저장소에 원본이 없다');
       const { markdown } = await parseFile({ name: file.name, mime: file.mime, bytes });
       const docId = await withContext(deps.pool, ctx, async (db) => {

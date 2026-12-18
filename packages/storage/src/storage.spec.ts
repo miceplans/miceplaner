@@ -46,6 +46,49 @@ describe('gzipStore', () => {
     await inner.put('events/e1/broken', broken, '');
     expect(await gzipStore(inner).get('events/e1/broken')).toEqual(broken);
   });
+  it('putRaw는 압축 없이 그대로 저장한다', async () => {
+    const inner = fsStore(dir);
+    await gzipStore(inner).putRaw('events/e1/raw', bytes, 'text/plain');
+    expect(await inner.get('events/e1/raw')).toEqual(bytes);
+    expect(await gzipStore(inner).get('events/e1/raw')).toEqual(bytes);
+  });
+});
+
+describe('getStored·getStoredRange와 list', () => {
+  it('fsStore는 저장된 바이트의 구간을 그대로 읽는다', async () => {
+    const store = fsStore(dir);
+    await store.put('events/e1/range.txt', new TextEncoder().encode('0123456789'), 'text/plain');
+    expect(new TextDecoder().decode(await store.getStoredRange('events/e1/range.txt', 3, 6))).toBe('3456');
+    expect(new TextDecoder().decode(await store.getStored('events/e1/range.txt'))).toBe('0123456789');
+    expect(await store.getStoredRange('events/e1/none.txt', 0, 1)).toBeUndefined();
+  });
+  it('putRaw 객체는 gzipStore도 바이트 그대로 읽는다(구간 포함)', async () => {
+    const inner = fsStore(dir);
+    const store = gzipStore(inner);
+    await store.putRaw('events/e1/raw.txt', new TextEncoder().encode('0123456789'), 'text/plain');
+    // gzip으로 저장된 객체와 달리 날것 그대로다
+    expect(await inner.get('events/e1/raw.txt')).toEqual(new TextEncoder().encode('0123456789'));
+    expect(new TextDecoder().decode(await store.getStored('events/e1/raw.txt'))).toBe('0123456789');
+    expect(new TextDecoder().decode(await store.getStoredRange('events/e1/raw.txt', 3, 6))).toBe('3456');
+  });
+  it('gzip 매직으로 시작하는 비압축 원본은 get도 그대로 돌려준다', async () => {
+    const inner = fsStore(dir);
+    const store = gzipStore(inner);
+    const magic = new Uint8Array([0x1f, 0x8b, 0x00, 0x01, 0x02]);
+    await store.putRaw('events/e1/magic.bin', magic, 'application/octet-stream');
+    expect(await store.getStored('events/e1/magic.bin')).toEqual(magic);
+    expect(await store.get('events/e1/magic.bin')).toEqual(magic); // 깨진 gzip으로 보고 원본 그대로
+    expect(await store.getStoredRange('events/e1/magic.bin', 0, 1)).toEqual(new Uint8Array([0x1f, 0x8b]));
+  });
+  it('list는 접두사 아래의 키를 모두 돌려준다', async () => {
+    const store = fsStore(dir);
+    await store.put('events/e1/parts/1', bytes, '');
+    await store.put('events/e1/parts/2', bytes, '');
+    await store.put('events/e1/other.txt', bytes, '');
+    const keys = await store.list('events/e1/parts');
+    expect(keys.sort()).toEqual(['events/e1/parts/1', 'events/e1/parts/2']);
+    expect(await store.list('events/e1/empty')).toEqual([]);
+  });
 });
 
 describe('storeFromEnv', () => {
