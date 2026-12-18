@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './abortFileUploadParams';
 export * from './addEventMemberBody';
 export * from './addEventMemberBodyRole';
 export * from './aiListParams';
@@ -27,6 +28,7 @@ export * from './clientApplicationDto';
 export * from './clientApplicationDtoStatus';
 export * from './clientDto';
 export * from './companyLinkDto';
+export * from './completeFileUploadBody';
 export * from './createClientApplicationBody';
 export * from './createClientBody';
 export * from './createDocBody';
@@ -67,6 +69,7 @@ export * from './eventsListParams';
 export * from './eventsListStatus';
 export * from './fileDto';
 export * from './fileDtoStatus';
+export * from './fileUploadPartResult';
 export * from './generalTaskDto';
 export * from './generalTaskDtoStatus';
 export * from './importExcelUploadBody';
@@ -148,6 +151,8 @@ export * from './setEventPublicVisibilityBody';
 export * from './staffAccountDto';
 export * from './staffAccountDtoEmploymentStatus';
 export * from './staffAccountDtoRole';
+export * from './startFileUploadBody';
+export * from './startFileUploadResult';
 export * from './transferPmBody';
 export * from './updateEventBody';
 export * from './updateEventBodyStatus';
@@ -160,6 +165,7 @@ export * from './updateStaffAccountBody';
 export * from './updateStaffAccountBodyEmploymentStatus';
 export * from './updateStaffAccountBodyRole';
 export * from './uploadEventFileBody';
+export * from './uploadFilePartParams';
 export * from './userDto';
 export * from './userDtoRole';
 export * from './weekendWorkBody';

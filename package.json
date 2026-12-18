@@ -12,7 +12,7 @@
     "api:spec": "pnpm --filter @miceplans/api openapi && pnpm --filter @miceplans/web api:gen",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present --workspace-concurrency=1 test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, NotFoundException } from '@nestjs/common';
 
 /** pg 오류를 HTTP 응답으로 바꾼다. DB 트리거가 한국어로 던진 메시지를 그대로 돌려준다. */
 export const mapDbError = (error: unknown): never => {
@@ -17,6 +17,13 @@ export const versionConflictError = (currentVersion: number) =>
 export function assertFound<T>(value: T | undefined | null, what = '대상'): T {
   if (value === undefined || value === null) throw new NotFoundException(`[404] ${what}을 찾을 수 없습니다.`);
   return value;
+}
+
+/** 416 범위 요청이 파일 크기를 벗어났다. RFC 7233대로 Content-Range 헤더(총크기 포함)를 함께 돌려준다. */
+export class RangeNotSatisfiableException extends HttpException {
+  constructor(readonly totalBytes: number) {
+    super('[416] 범위 시작이 파일 크기를 벗어났습니다.', 416);
+  }
 }
 
 /** false면 404다. */

@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AbortFileUploadParams,
   AddEventMemberBody,
   AiListParams,
   AssignItemBody,
@@ -36,6 +37,7 @@ import type {
   ClientApplicationDto,
   ClientDto,
   CompanyLinkDto,
+  CompleteFileUploadBody,
   CreateClientApplicationBody,
   CreateClientBody,
   CreateDocBody,
@@ -54,6 +56,7 @@ import type {
   EventProductDto,
   EventsListParams,
   FileDto,
+  FileUploadPartResult,
   GeneralTaskDto,
   ImportExcelUploadBody,
   ImportJobDto,
@@ -101,12 +104,15 @@ import type {
   SetDocVisibilityBody,
   SetEventPublicVisibilityBody,
   StaffAccountDto,
+  StartFileUploadBody,
+  StartFileUploadResult,
   TransferPmBody,
   UpdateEventBody,
   UpdateGeneralTaskBody,
   UpdateItemBody,
   UpdateStaffAccountBody,
   UploadEventFileBody,
+  UploadFilePartParams,
   UserDto,
   WeekendWorkBody,
   WeekendWorkDto,
@@ -3240,6 +3246,337 @@ export function useListEventFiles<TData = Awaited<ReturnType<typeof listEventFil
 
 
 
+export const getStartFileUploadUrl = (eventId: string,) => {
+
+
+
+
+  return `/events/${eventId}/files/uploads`
+}
+
+/**
+ * @summary 4MB 초과 파일 청크 업로드 시작 (PM·AM, 최대 50MB). uploadToken으로 조각을 올리고 complete로 완성한다
+ */
+export const startFileUpload = async (eventId: string,
+    startFileUploadBody: StartFileUploadBody, options?: Parameters<typeof http>[1]): Promise<StartFileUploadResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<StartFileUploadResult>(getStartFileUploadUrl(eventId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(startFileUploadBody)
+  }
+);}
+
+
+
+
+
+export const getStartFileUploadMutationKey = () => ['startFileUpload'] as const;
+
+export const getStartFileUploadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFileUpload>>, TError,StartFileUploadMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof startFileUpload>>, TError,StartFileUploadMutationVariables, TContext> => {
+
+const mutationKey = getStartFileUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFileUpload>>, StartFileUploadMutationVariables> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  startFileUpload(eventId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartFileUploadMutationResult = NonNullable<Awaited<ReturnType<typeof startFileUpload>>>
+    export type StartFileUploadMutationBody = StartFileUploadBody
+    export type StartFileUploadMutationError = unknown
+    export type StartFileUploadMutationVariables = {eventId: string;data: StartFileUploadBody}
+
+    /** @summary 4MB 초과 파일 청크 업로드 시작 (PM·AM, 최대 50MB). uploadToken으로 조각을 올리고 complete로 완성한다 */
+export const useStartFileUpload = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFileUpload>>, TError,StartFileUploadMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startFileUpload>>,
+        TError,
+        StartFileUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartFileUploadMutationOptions(options), queryClient);
+    }
+
+export const getUploadFilePartUrl = (params: UploadFilePartParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/files/uploads/part?${stringifiedParams}` : `/files/uploads/part`
+}
+
+/**
+ * @summary 조각 업로드 (본문 raw, 최대 4MB). part는 1부터 시작하는 조각 번호
+ */
+export const uploadFilePart = async (params: UploadFilePartParams, options?: Parameters<typeof http>[1]): Promise<FileUploadPartResult> => {
+
+  return http<FileUploadPartResult>(getUploadFilePartUrl(params),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getUploadFilePartMutationKey = () => ['uploadFilePart'] as const;
+
+export const getUploadFilePartMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadFilePart>>, TError,UploadFilePartMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadFilePart>>, TError,UploadFilePartMutationVariables, TContext> => {
+
+const mutationKey = getUploadFilePartMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadFilePart>>, UploadFilePartMutationVariables> = (props) => {
+          const {params} = props ?? {};
+
+          return  uploadFilePart(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadFilePartMutationResult = NonNullable<Awaited<ReturnType<typeof uploadFilePart>>>
+
+    export type UploadFilePartMutationError = unknown
+    export type UploadFilePartMutationVariables = {params: UploadFilePartParams}
+
+    /** @summary 조각 업로드 (본문 raw, 최대 4MB). part는 1부터 시작하는 조각 번호 */
+export const useUploadFilePart = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadFilePart>>, TError,UploadFilePartMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadFilePart>>,
+        TError,
+        UploadFilePartMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadFilePartMutationOptions(options), queryClient);
+    }
+
+export const getCompleteFileUploadUrl = () => {
+
+
+
+
+  return `/files/uploads/complete`
+}
+
+/**
+ * @summary 청크 업로드 완성. 조각을 모아 원본을 저장하고 파일을 만들며 변환 작업을 넣는다
+ */
+export const completeFileUpload = async (completeFileUploadBody: CompleteFileUploadBody, options?: Parameters<typeof http>[1]): Promise<FileDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<FileDto>(getCompleteFileUploadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(completeFileUploadBody)
+  }
+);}
+
+
+
+
+
+export const getCompleteFileUploadMutationKey = () => ['completeFileUpload'] as const;
+
+export const getCompleteFileUploadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeFileUpload>>, TError,CompleteFileUploadMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeFileUpload>>, TError,CompleteFileUploadMutationVariables, TContext> => {
+
+const mutationKey = getCompleteFileUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeFileUpload>>, CompleteFileUploadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  completeFileUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteFileUploadMutationResult = NonNullable<Awaited<ReturnType<typeof completeFileUpload>>>
+    export type CompleteFileUploadMutationBody = CompleteFileUploadBody
+    export type CompleteFileUploadMutationError = unknown
+    export type CompleteFileUploadMutationVariables = {data: CompleteFileUploadBody}
+
+    /** @summary 청크 업로드 완성. 조각을 모아 원본을 저장하고 파일을 만들며 변환 작업을 넣는다 */
+export const useCompleteFileUpload = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeFileUpload>>, TError,CompleteFileUploadMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completeFileUpload>>,
+        TError,
+        CompleteFileUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteFileUploadMutationOptions(options), queryClient);
+    }
+
+export const getAbortFileUploadUrl = (params: AbortFileUploadParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/files/uploads?${stringifiedParams}` : `/files/uploads`
+}
+
+/**
+ * @summary 청크 업로드 중단. 임시 조각을 지운다
+ */
+export const abortFileUpload = async (params: AbortFileUploadParams, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getAbortFileUploadUrl(params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAbortFileUploadMutationKey = () => ['abortFileUpload'] as const;
+
+export const getAbortFileUploadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof abortFileUpload>>, TError,AbortFileUploadMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof abortFileUpload>>, TError,AbortFileUploadMutationVariables, TContext> => {
+
+const mutationKey = getAbortFileUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof abortFileUpload>>, AbortFileUploadMutationVariables> = (props) => {
+          const {params} = props ?? {};
+
+          return  abortFileUpload(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AbortFileUploadMutationResult = NonNullable<Awaited<ReturnType<typeof abortFileUpload>>>
+
+    export type AbortFileUploadMutationError = unknown
+    export type AbortFileUploadMutationVariables = {params: AbortFileUploadParams}
+
+    /** @summary 청크 업로드 중단. 임시 조각을 지운다 */
+export const useAbortFileUpload = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof abortFileUpload>>, TError,AbortFileUploadMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof abortFileUpload>>,
+        TError,
+        AbortFileUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAbortFileUploadMutationOptions(options), queryClient);
+    }
+
 export const getFilesGetUrl = (id: string,) => {
 
 
@@ -3509,7 +3846,7 @@ export const getDownloadFileUrl = (id: string,) => {
 }
 
 /**
- * @summary 원본 다운로드 (API가 저장소에서 읽어 전달한다. 저장소 자격 증명·서명 URL을 브라우저에 주지 않는다)
+ * @summary 원본 다운로드 (API가 저장소에서 읽어 전달한다. 저장소 자격 증명·서명 URL을 브라우저에 주지 않는다). 4MB 초과 원본은 Range 요청으로 나눠 받는다
  */
 export const downloadFile = async (id: string, options?: Parameters<typeof http>[1]): Promise<Blob> => {
 
@@ -3555,7 +3892,7 @@ export type DownloadFileQueryResult = NonNullable<Awaited<ReturnType<typeof down
 export type DownloadFileQueryError = unknown
 
 
-/** @summary 원본 다운로드 (API가 저장소에서 읽어 전달한다. 저장소 자격 증명·서명 URL을 브라우저에 주지 않는다) */
+/** @summary 원본 다운로드 (API가 저장소에서 읽어 전달한다. 저장소 자격 증명·서명 URL을 브라우저에 주지 않는다). 4MB 초과 원본은 Range 요청으로 나눠 받는다 */
 export function useDownloadFile<TData = Awaited<ReturnType<typeof downloadFile>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadFile>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3566,7 +3903,7 @@ export function useDownloadFile<TData = Awaited<ReturnType<typeof downloadFile>>
       >, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 원본 다운로드 (API가 저장소에서 읽어 전달한다. 저장소 자격 증명·서명 URL을 브라우저에 주지 않는다) */
+/** @summary 원본 다운로드 (API가 저장소에서 읽어 전달한다. 저장소 자격 증명·서명 URL을 브라우저에 주지 않는다). 4MB 초과 원본은 Range 요청으로 나눠 받는다 */
 export function useDownloadFile<TData = Awaited<ReturnType<typeof downloadFile>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadFile>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3577,12 +3914,12 @@ export function useDownloadFile<TData = Awaited<ReturnType<typeof downloadFile>>
       >, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 원본 다운로드 (API가 저장소에서 읽어 전달한다. 저장소 자격 증명·서명 URL을 브라우저에 주지 않는다) */
+/** @summary 원본 다운로드 (API가 저장소에서 읽어 전달한다. 저장소 자격 증명·서명 URL을 브라우저에 주지 않는다). 4MB 초과 원본은 Range 요청으로 나눠 받는다 */
 export function useDownloadFile<TData = Awaited<ReturnType<typeof downloadFile>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 원본 다운로드 (API가 저장소에서 읽어 전달한다. 저장소 자격 증명·서명 URL을 브라우저에 주지 않는다) */
+/** @summary 원본 다운로드 (API가 저장소에서 읽어 전달한다. 저장소 자격 증명·서명 URL을 브라우저에 주지 않는다). 4MB 초과 원본은 Range 요청으로 나눠 받는다 */
 export function useDownloadFile<TData = Awaited<ReturnType<typeof downloadFile>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadFile>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient

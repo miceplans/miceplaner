@@ -72,6 +72,8 @@ export class BackendStack extends Stack {
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       removalPolicy: RemovalPolicy.RETAIN,
+      // 대용량 업로드 청크(events/.parts/)는 완성·중단 때 바로 지우고, 버려진 잔재는 하루 뒤 만료한다(명세 F-10).
+      lifecycleRules: [{ prefix: 'events/.parts/', expiration: Duration.days(1), description: '청크 업로드 조각 잔재 정리' }],
     });
     uploads.grantReadWrite(role);
     // Vercel API 함수(업로드·다운로드)용 사용자. AWS 역할을 맡을 수 없어 접근 키를 쓰며, 업로드 키 접두사(events/)만 다룬다.

@@ -3,16 +3,17 @@ import { isoTs } from './sql';
 import type { ChunkHit, SearchFilter } from './knowledge-repository';
 
 export type FileStatus = 'pending' | 'ready' | 'failed';
-export type FileRow = { id: string; eventId: string; docId: string | null; itemId: string | null; name: string; mime: string; sizeBytes: number; storageKey: string; status: FileStatus; error: string | null; uploadedBy: string; createdAt: string; summary: string | null; preview: string | null };
+export type FileRow = { id: string; eventId: string; docId: string | null; itemId: string | null; name: string; mime: string; sizeBytes: number; storageKey: string; storageCompressed: boolean; status: FileStatus; error: string | null; uploadedBy: string; createdAt: string; summary: string | null; preview: string | null };
 
-const FILE = `id, event_id AS "eventId", doc_id AS "docId", item_id AS "itemId", name, mime, size_bytes::int AS "sizeBytes", storage_key AS "storageKey", status, error, uploaded_by AS "uploadedBy", ${isoTs('created_at', 'createdAt')}, summary,
+const FILE = `id, event_id AS "eventId", doc_id AS "docId", item_id AS "itemId", name, mime, size_bytes::int AS "sizeBytes", storage_key AS "storageKey", storage_compressed AS "storageCompressed", status, error, uploaded_by AS "uploadedBy", ${isoTs('created_at', 'createdAt')}, summary,
   (SELECT left(k.content, 300) FROM knowledge_chunks k WHERE k.doc_id = event_files.doc_id ORDER BY k.chunk_index LIMIT 1) AS preview`;
 
 /** 권한이 없으면 RLS가 거부한다(42501). */
-export async function insertFile(client: PoolClient, f: { eventId: string; itemId?: string | null; name: string; mime: string; sizeBytes: number; storageKey: string; uploadedBy: string }): Promise<FileRow> {
+export async function insertFile(client: PoolClient, f: { eventId: string; itemId?: string | null; name: string; mime: string; sizeBytes: number; storageKey: string; storageCompressed?: boolean; uploadedBy: string }): Promise<FileRow> {
+  // 저장 방식을 안 주면 압축(true)이 기본이다. 4MB 이하 단일 업로드 경로와 기존 호출부가 그렇게 저장한다.
   const { rows } = await client.query<FileRow>(
-    `INSERT INTO event_files (event_id, name, mime, size_bytes, storage_key, uploaded_by, item_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${FILE}`,
-    [f.eventId, f.name, f.mime, f.sizeBytes, f.storageKey, f.uploadedBy, f.itemId ?? null],
+    `INSERT INTO event_files (event_id, name, mime, size_bytes, storage_key, storage_compressed, uploaded_by, item_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${FILE}`,
+    [f.eventId, f.name, f.mime, f.sizeBytes, f.storageKey, f.storageCompressed ?? true, f.uploadedBy, f.itemId ?? null],
   );
   return rows[0]!;
 }
@@ -20,6 +21,11 @@ export async function insertFile(client: PoolClient, f: { eventId: string; itemI
 /** 볼 수 없는 파일은 RLS 때문에 undefined다. */
 export async function getFile(client: PoolClient, id: string): Promise<FileRow | undefined> {
   return (await client.query<FileRow>(`SELECT ${FILE} FROM event_files WHERE id = $1 AND deleted_at IS NULL`, [id])).rows[0];
+}
+
+/** 같은 저장소 키의 파일이 이미 있으면 그것을 돌려준다. 청크 업로드 완료 재시도의 중복 생성을 막는다. */
+export async function getFileByStorageKey(client: PoolClient, storageKey: string): Promise<FileRow | undefined> {
+  return (await client.query<FileRow>(`SELECT ${FILE} FROM event_files WHERE storage_key = $1 AND deleted_at IS NULL`, [storageKey])).rows[0];
 }
 
 export async function listFiles(client: PoolClient, eventId: string, filter: { itemId?: string } = {}): Promise<FileRow[]> {
