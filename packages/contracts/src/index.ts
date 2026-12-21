@@ -11,6 +11,7 @@ export * from './knowledge';
 export * from './agent-tools';
 export * from './ai';
 export * from './mcp';
+export * from './oauth';
 export * from './files';
 export * from './import';
 export * from './realtime';

@@ -3,6 +3,7 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Auth, type AuthUser } from '../common/auth';
 import { config } from '../config';
+import { McpAuth } from '../oauth/mcp-token';
 import { isSupportedProtocolVersion } from './mcp-protocol';
 import { McpService } from './mcp.service';
 
@@ -10,10 +11,11 @@ type McpRequest = IncomingMessage & { body?: unknown };
 
 /**
  * 외부 AI 에이전트용 원격 MCP 엔드포인트 (Streamable HTTP, 상태 없음, JSON 응답).
- * 인증은 다른 API와 같은 `Authorization: Bearer <세션 토큰>`이며 전역 JWT 가드가 검사한다.
+ * 인증은 OAuth로 발급한 에이전트 연결 토큰(`apps/api/src/oauth`)이며 전역 가드가 검사한다. 웹 세션 토큰은 받지 않는다.
  * 웹 클라이언트가 쓰지 않으므로 OpenAPI 문서에서 뺀다.
  */
 @ApiExcludeController()
+@McpAuth()
 @Controller('mcp')
 export class McpController {
   constructor(@Inject(McpService) private readonly mcp: McpService) {}

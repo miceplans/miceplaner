@@ -18,7 +18,9 @@ export type SidebarKey =
   | 'partners'
   | 'links'
   | 'staff'
-  | 'notifications';
+  | 'notifications'
+  /** 사이드바 탭이 아니라 내 프로필에서 여는 화면이다. */
+  | 'connections';
 
 const A = '/assets/sidebar';
 
@@ -338,6 +340,7 @@ export function Sidebar({ active, className = '', onClose }: { active: SidebarKe
                 </div>
               ) : null}
             </dl>
+            <a href="/connections" className="flex h-[36px] items-center justify-center rounded-md border border-solid border-border text-base font-medium text-fg no-underline hover:bg-surface-chip">AI 에이전트 연결</a>
           </div>
         </Dialog>
       , document.body) : null}

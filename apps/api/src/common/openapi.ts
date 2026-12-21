@@ -11,6 +11,7 @@ import {
   noticeDto, createNoticeBody,
   partnerDto, savePartnerBody, partnerFieldDto, savePartnerFieldBody,
   leaveSlipDto, weekendWorkerDto, generalTaskDto, createGeneralTaskBody, updateGeneralTaskBody, companyLinkDto, saveCompanyLinkBody,
+  oauthRequestDto, oauthDecisionBody, oauthDecisionDto, mcpConnectionDto, mcpConnectionsDto,
 } from '@miceplans/contracts';
 import { markPortalNotificationsReadBody, portalEventDto, portalNotificationDto, portalProgramDto, publicEventDto } from '@miceplans/contracts/portal';
 
@@ -35,6 +36,7 @@ export const API_SCHEMAS: Record<string, ZodType> = {
   LeaveSlipDto: leaveSlipDto, WeekendWorkerDto: weekendWorkerDto,
   GeneralTaskDto: generalTaskDto, CreateGeneralTaskBody: createGeneralTaskBody, UpdateGeneralTaskBody: updateGeneralTaskBody,
   CompanyLinkDto: companyLinkDto, SaveCompanyLinkBody: saveCompanyLinkBody,
+  OauthRequestDto: oauthRequestDto, OauthDecisionBody: oauthDecisionBody, OauthDecisionDto: oauthDecisionDto, McpConnectionDto: mcpConnectionDto, McpConnectionsDto: mcpConnectionsDto,
 };
 
 const NAME_OF = new Map<ZodType, string>(Object.entries(API_SCHEMAS).map(([name, schema]) => [schema, name]));

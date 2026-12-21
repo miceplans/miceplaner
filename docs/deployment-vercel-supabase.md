@@ -27,6 +27,7 @@ HIWORKS_MAIL_DOMAIN=<company-domain>
 # ENABLE_API_DOCS=false        # 운영에서 Swagger(/docs, /docs-json)는 기본으로 닫힌다. 꼭 필요할 때만 true
 # AI_REQUESTS_PER_MINUTE=20    # 사용자당 분당 AI 질의 한도(PostgreSQL 카운터라 인스턴스 사이에서 공유)
 # MCP_REQUESTS_PER_MINUTE=60   # 외부 에이전트(MCP, POST /mcp)의 사용자당 분당 도구 호출 한도
+# MCP_PUBLIC_ORIGIN=https://miceplaner.miceplans.com  # 에이전트에 붙여 넣는 주소(<이 값>/mcp)의 기준. 운영 기본값이며 웹 주소가 바뀔 때만 둔다
 # AI_CHAT_DEADLINE_MS=50000    # AI 질의 SSE 전체 마감. Vercel 함수 최대 실행 시간(60초)보다 짧게 둔다
 ```
 
@@ -72,6 +73,14 @@ SELECT name FROM schema_migrations ORDER BY name;
 3. API 프로젝트에 위의 서버 환경변수를 Production과 Preview에 설정한다. Preview는 운영 DB를 사용하지 않는 별도 Supabase 브랜치/프로젝트를 권장한다.
 4. 웹 프로젝트에는 `NEXT_PUBLIC_API_URL=https://<api-project>.vercel.app`만 설정하고 배포한다.
 5. API의 `https://<api-project>.vercel.app/health`가 `{ "ok": true }`를 반환하는지 확인한 다음 웹에서 로그인한다.
+
+### AI 에이전트 연결 주소
+
+에이전트는 웹 주소로 접속하고, 웹 프로젝트의 `apps/web/vercel.json` rewrites가 API로 넘긴다. API 주소가 바뀌면 rewrites의 `destination`도 바꾼다. 웹에 Vercel Deployment Protection이 걸려 있으면 에이전트가 접속할 수 없다. 배포 후 다음을 확인한다. 응답의 `resource`가 붙여 넣는 주소와 같아야 한다.
+
+```bash
+curl https://miceplaner.miceplans.com/.well-known/oauth-protected-resource/mcp
+```
 
 ## Drizzle migration 자동 배포
 
