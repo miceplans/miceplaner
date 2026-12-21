@@ -36,8 +36,7 @@ MICEPLANNER는 행사 운영 데이터와 사내 지식을 다루며, 내부 직
 
 ### 배포
 
-낶부 웹은 설치형 PWA로도 제공한다(2026-12-21 결정). 정적 export에 `manifest.json`·아이콘·최소 서비스 워커(`public/sw.js`)를 넣고, Android·Chrome은 `beforeinstallprompt` 버튼으로, iOS는 공유 → 홈 화면에 추가 안내로 설치한다. 오프라인 캐싱은 두지 않는다(권한이 필요한 낶부 데이터와 배포 일관성을 캐시로 보장할 이득보다 위험이 크다). 별도 캐시 서버·CDN 변경은 없고 기존 Vercel 정적 산출물만 쓴다. Tauri 셸은 설치 앱이므로 PWA 등록·설치 UI를 적용하지 않는다.
-
+내부 웹은 설치형 PWA로도 제공한다(2026-12-21 결정). 정적 export에 `manifest.json`·아이콘·최소 서비스 워커(`public/sw.js`)를 넣고, Android·Chrome은 `beforeinstallprompt` 버튼으로, iOS는 공유 → 홈 화면에 추가 안내로 설치한다. 오프라인 캐싱은 두지 않는다(권한이 필요한 내부 데이터와 배포 일관성을 캐시로 보장할 이득보다 위험이 크다). 별도 캐시 서버·CDN 변경은 없고 기존 Vercel 정적 산출물만 쓴다. Tauri 셸은 설치 앱이므로, Client 포털은 외부 고객용이므로 PWA 등록·설치 UI를 적용하지 않는다.
 
 일반 HTTP API는 Vercel Node Function으로 요청 시에만 실행한다. API 함수는 `tsup`으로 workspace 코드를 단일 ESM 번들로 만들고, Vercel 함수 진입점은 그 산출물만 불러온다. ESM 전용 `jose`와 동적 `require`를 사용하는 `pg`는 번들 밖에 두어 Node 런타임이 직접 해석한다. Vercel의 `Other` 프리셋이 요구하는 `public` 출력 디렉터리는 빌드 때 `index.html`을 만들어 비어 있지 않게 하며, 모든 HTTP 메서드와 중첩 경로는 Vercel `routes` 규칙으로 catch-all 함수 파일에 직접 보낸다. API 번들은 정적 산출물이 아니라 함수에만 포함한다. 이는 워크스페이스 TypeScript 소스의 확장자 없는 ESM import를 Vercel 런타임이 개별적으로 해석하는 문제를 피한다. Socket.IO·협업·worker처럼 지속 연결 또는 상시 폴링이 필요한 프로세스는 Vercel 함수에 두지 않는다(API 모듈은 `RealtimeModule`로 소켓을 열지 않고 `RealtimeClient`로 푸시만 보낸다). 실시간 서버·협업 서버·worker는 AWS EC2 한 대(`infra/`의 CDK 스택 `MiceplansBackend`, t4g.micro)에서 Docker로 함께 실행한다. CloudFront가 HTTPS·WSS를 맡고(도메인·ALB 없음) 보안 그룹은 CloudFront 원본 접두사 목록만 허용한다. 비밀은 SSM Parameter Store `/miceplans/prod/*`에 두고, GitHub Actions(OIDC)가 ECR 이미지를 올린 뒤 SSM Run Command로 배포한다. 둘 이상 운영하려면 Socket.IO 어댑터(Redis 등)가 필요하므로 그 전까지 단일 머신을 유지한다. 서버리스 함수는 응답 뒤 곧 멈추므로 API 핸들러가 응답 뒤 진행 중인 푸시를 끝까지 기다린다.
 

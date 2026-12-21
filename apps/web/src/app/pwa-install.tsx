@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Button, Dialog, InstallSlotProvider, usePersisted } from '@miceplans/ui';
 import { isDesktopShell } from '@/lib/desktop';
-import { countVisit, isIosUserAgent, pwaInstallStore, shouldAutoShowIosGuide, shouldShowInstallButton } from '@/lib/pwa-install';
+import { countVisit, isIosUserAgent, isPortalPath, pwaInstallStore, shouldAutoShowIosGuide, shouldShowInstallButton } from '@/lib/pwa-install';
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -12,6 +12,15 @@ type BeforeInstallPromptEvent = Event & {
 };
 
 const VISIT_SESSION_KEY = 'miceplans.pwa-install-visit';
+
+// beforeinstallprompt는 페이지마다 한 번뿐이고 hydration(effect 등록)보다 먼저 올 수 있어, 모듈을 읽는 즉시 받아 둔다.
+let earlyPrompt: BeforeInstallPromptEvent | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    earlyPrompt = event as BeforeInstallPromptEvent;
+  });
+}
 
 const isInstalledMode = (): boolean =>
   window.matchMedia('(display-mode: standalone)').matches || (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -23,7 +32,7 @@ const detectIos = (): boolean => isIosUserAgent(window.navigator.userAgent, wind
  * Android·Chrome은 beforeinstallprompt로 설치 팝업을 열고, iOS는 공유 → 홈 화면에 추가 안내를 띄운다.
  */
 export function PwaInstallProvider({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+  const isPortal = isPortalPath(usePathname());
   const [state, setState] = usePersisted(pwaInstallStore);
   const [mounted, setMounted] = useState(false);
   const [installed, setInstalled] = useState(false);
@@ -33,25 +42,27 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
   const countedRef = useRef(false);
 
   useEffect(() => {
-    if (isDesktopShell() || !('serviceWorker' in navigator)) return;
+    if (isPortal || isDesktopShell() || !('serviceWorker' in navigator)) return;
     const { protocol, hostname } = window.location;
     const secure = protocol === 'https:' || hostname === 'localhost' || hostname === '127.0.0.1';
     if (secure) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
-  }, []);
+  }, [isPortal]);
 
   useEffect(() => {
+    if (isDesktopShell()) return;
     setMounted(true);
     const media = window.matchMedia('(display-mode: standalone)');
     const refreshInstalled = () => setInstalled(isInstalledMode());
     refreshInstalled();
     setIsIos(detectIos());
+    setPromptEvent(earlyPrompt);
 
     const onPrompt = (event: Event) => {
-      event.preventDefault();
       setPromptEvent(event as BeforeInstallPromptEvent);
     };
     const onInstalled = () => {
       setInstalled(true);
+      earlyPrompt = null;
       setPromptEvent(null);
       setGuideOpen(false);
     };
@@ -67,7 +78,7 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
 
   // 방문 수는 탭 단위로 한 번만 센다. 첫 방문에는 안내하지 않고 두 번째 방문부터 자동으로 띄운다.
   useEffect(() => {
-    if (countedRef.current) return;
+    if (isPortal || countedRef.current) return;
     countedRef.current = true;
     if (isInstalledMode() || isDesktopShell()) return;
     try {
@@ -79,18 +90,26 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
     } catch {
       /* 저장소를 쓸 수 없으면 방문 카운팅 없이 버튼만 보인다. */
     }
-  }, []);
+  }, [isPortal]);
 
-  const isPortal = pathname === '/client' || pathname.startsWith('/client/');
   const visible = !isPortal && shouldShowInstallButton(state, { mounted, installed, isIos, hasPrompt: promptEvent !== null });
+
+  // 띄울 때가 아니라 닫을 때 본 것으로 남긴다. 로그인 화면으로 이동하느라 못 본 안내는 다시 띄운다.
+  const closeGuide = (dismissed = false) => {
+    setState((prev) => ({ ...prev, guided: true, dismissed: prev.dismissed || dismissed }));
+    setGuideOpen(false);
+  };
 
   const openInstall = async () => {
     if (promptEvent) {
       try {
         await promptEvent.prompt();
         await promptEvent.userChoice;
+      } catch {
+        /* 이미 쓴 이벤트 등으로 열 수 없으면 버튼만 숨긴다. */
       } finally {
         // Chrome의 beforeinstallprompt는 한 번만 쓸 수 있다. 거절하면 같은 페이지에서 다시 띄우지 않는다.
+        earlyPrompt = null;
         setPromptEvent(null);
       }
       return;
@@ -115,9 +134,9 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
         ) : null
       }
     >
-     {children}
-      {guideOpen ? (
-        <Dialog onClose={() => setGuideOpen(false)}>
+      {children}
+      {guideOpen && !isPortal ? (
+        <Dialog onClose={() => closeGuide()}>
           <div
             role="dialog"
             aria-modal="true"
@@ -133,7 +152,7 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
               <li className="flex items-center gap-[8px]">
                 <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-2xs font-semibold text-brand">1</span>
                 <span>
-                  화면 하단의 <ShareIcon /> <strong>공유</strong> 버튼을 누르세요.
+                  브라우저의 <ShareIcon /> <strong>공유</strong> 버튼을 누르세요.
                 </span>
               </li>
               <li className="flex items-center gap-[8px]">
@@ -144,16 +163,10 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
               </li>
             </ol>
             <div className="flex justify-end gap-[8px]">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setState((prev) => ({ ...prev, dismissed: true }));
-                  setGuideOpen(false);
-                }}
-              >
+              <Button variant="secondary" onClick={() => closeGuide(true)}>
                 다시 보지 않기
               </Button>
-              <Button onClick={() => setGuideOpen(false)}>확인</Button>
+              <Button onClick={() => closeGuide()}>확인</Button>
             </div>
           </div>
         </Dialog>
