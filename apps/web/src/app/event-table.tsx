@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type DragEvent, type FormEvent } from 'react';
+import { useMemo, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react';
 import Link from 'next/link';
 import { dDayLabel } from '@miceplans/domain';
 import { Checkbox, DatePicker, Dialog, Input, Select, StatusPill, type StatusKey } from '@miceplans/ui';
@@ -158,8 +158,10 @@ export function EventTable({ initial, adding: controlledAdding, onAddingChange }
     setAdding(false);
   };
 
+  // 모바일에서는 칸이 눌려 머리글과 어긋나지 않게 열 폭의 합을 지키고 가로로 스크롤한다.
+  const rowMin = 1214 + attrs.columns.reduce((sum, col) => sum + (col.id === 'budget' ? 140 : 110), 0);
   return (
-    <div className="mobile-table-scroll flex w-full flex-col items-start bg-surface px-[20px] max-md:px-0">
+    <div style={{ '--row-min': `${rowMin}px` } as CSSProperties} className="mobile-table-scroll flex w-full flex-col items-start bg-surface px-[20px] max-md:px-0">
       {adding && (
         <form onSubmit={submit} className="mb-[12px] grid w-full grid-cols-4 gap-[10px] rounded-[8px] border border-solid border-border bg-surface-sunken p-[14px] max-md:grid-cols-2">
           <Input autoFocus required placeholder="행사명" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="col-span-2" />
@@ -190,7 +192,7 @@ export function EventTable({ initial, adding: controlledAdding, onAddingChange }
         </form>
       )}
 
-      <div className="flex h-[36px] w-full shrink-0 items-start border-b border-solid border-border bg-surface text-xs font-medium text-fg-secondary">
+      <div className="flex h-[36px] w-full shrink-0 items-start max-md:min-w-[var(--row-min)] border-b border-solid border-border bg-surface text-xs font-medium text-fg-secondary">
         <div className="w-[18px] shrink-0" />
         <div className="flex h-full w-[108px] items-center px-[16px]">
           <span className="whitespace-nowrap">우선순위</span>
@@ -240,7 +242,7 @@ export function EventTable({ initial, adding: controlledAdding, onAddingChange }
             aria-label={`${e.name} 상세 보기`}
             onDragOver={(ev) => { allow(ev); if (rowDrag && rowDrag.over !== i) setRowDrag({ ...rowDrag, over: i }); }}
             onDrop={() => onRowDrop(i)}
-            className={`flex w-full shrink-0 cursor-pointer items-center border-x border-b border-solid border-border px-[10px] text-base no-underline outline-none hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset ${dragging ? 'opacity-40' : ''} ${over ? (rowDrag!.from < i ? 'shadow-[inset_0_-2px_0_0_currentColor]' : 'shadow-[inset_0_2px_0_0_currentColor]') : ''}`}
+            className={`flex w-full shrink-0 cursor-pointer items-center max-md:min-w-[var(--row-min)] border-x border-b border-solid border-border px-[10px] text-base no-underline outline-none hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset ${dragging ? 'opacity-40' : ''} ${over ? (rowDrag!.from < i ? 'shadow-[inset_0_-2px_0_0_currentColor]' : 'shadow-[inset_0_2px_0_0_currentColor]') : ''}`}
           >
             <img
               alt="순서 변경"

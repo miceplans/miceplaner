@@ -1,9 +1,11 @@
 'use client';
 
-import { createContext, useContext, useState, type DragEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Dialog } from './dialog';
 import { createPersistedStore, usePersisted } from './persisted-store';
+import { TopbarInstall } from './topbar-install';
+import { TopbarSearch } from './topbar-search';
 
 export type SidebarKey =
   | 'events'
@@ -101,9 +103,9 @@ const navOrderStore = createPersistedStore<SidebarKey[] | null>({ key: NAV_ORDER
 
 /* ---------- 사이드바 구성 요소(내부 앱·Client 포털 공용) ---------- */
 
-/** 사이드바 틀: 폭 240, bg-surface-sidebar. 모바일에서는 상단 가로 막대가 된다. */
+/** 사이드바 틀: 폭 240, bg-surface-sidebar. 모바일에서는 메뉴 서랍(AppShell)을 채운다. */
 export const SIDEBAR_FRAME =
-  'flex h-full w-[240px] shrink-0 flex-col overflow-hidden bg-surface-sidebar leading-[normal] max-md:h-auto max-md:w-full max-md:border-b max-md:border-border';
+  'flex h-full w-[240px] shrink-0 flex-col overflow-hidden bg-surface-sidebar leading-[normal] max-md:w-full';
 
 /** 사이드바 상단 로고 행(h52). */
 export function SidebarLogo({ href }: { href?: string }): ReactNode {
@@ -114,16 +116,16 @@ export function SidebarLogo({ href }: { href?: string }): ReactNode {
     </div>
   );
   return (
-    <div className="flex h-[52px] shrink-0 items-center pl-[12px] pr-[14px] max-md:hidden">
+    <div className="flex h-[52px] shrink-0 items-center pl-[12px] pr-[14px]">
       {href ? <a href={href}>{logo}</a> : logo}
     </div>
   );
 }
 
-/** 사이드바 내비 목록. 모바일에서는 가로 스크롤 탭 막대로 바뀐다. */
+/** 사이드바 내비 목록. 모바일에서는 손가락으로 누르기 쉽게 항목을 키운다. */
 export function SidebarNav({ children }: { children: ReactNode }): ReactNode {
   return (
-    <nav className="flex min-h-0 shrink-0 flex-col gap-[2px] overflow-y-auto px-[10px] max-md:h-[52px] max-md:flex-row max-md:items-center max-md:gap-0 max-md:overflow-x-auto max-md:px-[8px]">
+    <nav className="flex min-h-0 shrink-0 flex-col gap-[2px] overflow-y-auto px-[10px] max-md:shrink">
       {children}
     </nav>
   );
@@ -149,7 +151,7 @@ export function SidebarNavLink({
     <a
       href={href}
       aria-current={active ? 'page' : undefined}
-      className={`flex h-[32px] items-center gap-[10px] rounded-sm px-[10px] text-base max-md:shrink-0 ${
+      className={`flex h-[32px] items-center gap-[10px] rounded-sm px-[10px] text-base max-md:h-[44px] max-md:shrink-0 max-md:text-md ${
         active ? 'bg-border font-semibold text-fg-strong' : 'text-fg'
       }`}
     >
@@ -165,7 +167,7 @@ export function SidebarNavLink({
   );
 }
 
-export function Sidebar({ active, className = '' }: { active: SidebarKey; className?: string }): ReactNode {
+export function Sidebar({ active, className = '', onClose }: { active: SidebarKey; className?: string; /** 모바일 메뉴 서랍을 닫는다. */ onClose?: () => void }): ReactNode {
   const [savedOrder, saveNavOrder] = usePersisted(navOrderStore);
   const navOrder = savedOrder ?? DEFAULT_NAV_ORDER;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -247,20 +249,8 @@ export function Sidebar({ active, className = '' }: { active: SidebarKey; classN
           <SidebarNavLink key={n.key} href={n.href} icon={`${A}/${n.icon}.svg`} iconSize={n.size} label={n.label} active={n.key === active} badge={n.badge} />
         ))}
       </SidebarNav>
-      <div className="hidden shrink-0 border-t border-border px-[8px] py-[6px] max-md:flex">
-        <button
-          type="button"
-          aria-label="사이드탭 구성 수정"
-          aria-haspopup="dialog"
-          onClick={() => setSettingsOpen(true)}
-          className="flex h-[28px] items-center gap-[4px] rounded-sm px-[7px] text-xs font-medium text-fg-secondary hover:bg-surface-chip"
-        >
-          <img alt="" src={`${A}/settings.svg`} className="size-[14px]" />
-          <span>사이드탭 구성 수정</span>
-        </button>
-      </div>
-      <div className="min-h-[5px] flex-1 max-md:hidden" />
-      <div className="flex min-h-0 shrink flex-col gap-[4px] overflow-y-auto px-[10px] max-md:hidden">
+      <div className="min-h-[5px] flex-1" />
+      <div className="flex min-h-0 shrink flex-col gap-[4px] overflow-y-auto px-[10px]">
         <p className="text-base font-bold text-fg-secondary">최근</p>
         <div className="flex flex-col">
           {recent.map((r) => {
@@ -284,13 +274,17 @@ export function Sidebar({ active, className = '' }: { active: SidebarKey; classN
           {!recent.length ? <p className="m-0 px-[10px] py-[4px] text-sm text-fg-tertiary">최근 행사가 없습니다.</p> : null}
         </div>
       </div>
-      <div className="flex h-[52px] shrink-0 items-center gap-[10px] border-t border-solid border-border px-[14px] max-md:hidden">
+      {/* 설치 안내 창이 서랍에 가리지 않게 누르면 서랍을 닫는다. */}
+      <div onClick={onClose} className="hidden shrink-0 px-[14px] py-[10px] max-md:not-empty:flex">
+        <TopbarInstall />
+      </div>
+      <div className="flex h-[52px] shrink-0 items-center gap-[10px] border-t border-solid border-border px-[14px]">
         {user ? (
           <button
             type="button"
             aria-label="내 프로필 보기"
             aria-haspopup="dialog"
-            onClick={() => setProfileOpen(true)}
+            onClick={() => { onClose?.(); setProfileOpen(true); }}
             className="-ml-[4px] flex min-w-0 flex-1 items-center gap-[10px] rounded-sm p-[4px] text-left hover:bg-surface-chip"
           >
             <span aria-hidden="true" className="flex size-[24px] shrink-0 items-center justify-center rounded-md bg-brand-tint text-2xs font-semibold text-brand">
@@ -303,7 +297,7 @@ export function Sidebar({ active, className = '' }: { active: SidebarKey; classN
           type="button"
           aria-label="사이드탭 구성 수정"
           aria-haspopup="dialog"
-          onClick={() => setSettingsOpen(true)}
+          onClick={() => { onClose?.(); setSettingsOpen(true); }}
           className="flex h-[26px] items-center gap-[3px] rounded-sm px-[4px] text-2xs font-medium text-fg-secondary hover:bg-surface-chip"
         >
           <img alt="" src={`${A}/settings.svg`} className="size-[15px]" />
@@ -421,13 +415,74 @@ export function Sidebar({ active, className = '' }: { active: SidebarKey; classN
   );
 }
 
+/** 앱 틀: 데스크톱은 왼쪽 고정 사이드바, 모바일은 머리글(메뉴·로고·검색)과 왼쪽에서 여는 메뉴 서랍이다. */
 export function AppShell({ active, children }: { active: SidebarKey; children: ReactNode }): ReactNode {
   const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const menuButton = menuButtonRef.current;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    // 태블릿 회전처럼 데스크톱 폭이 되면 서랍이 사라지므로 스크롤 잠금도 푼다.
+    const desktop = window.matchMedia('(min-width: 768px)');
+    const onDesktop = () => { if (desktop.matches) setMenuOpen(false); };
+    window.addEventListener('keydown', onKey);
+    desktop.addEventListener('change', onDesktop);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener('keydown', onKey);
+      desktop.removeEventListener('change', onDesktop);
+      menuButton?.focus();
+    };
+  }, [menuOpen]);
+
   return (
     <SidebarToggleContext.Provider value={() => setSidebarHidden((v) => !v)}>
       <div className="flex min-h-screen w-full bg-surface max-md:flex-col">
-        <div className={`sticky top-0 h-screen shrink-0 self-start max-md:static max-md:h-auto max-md:min-h-0 ${sidebarHidden ? 'hidden max-md:block' : ''}`}>
-          <Sidebar active={active} />
+        <header className="sticky top-0 z-30 hidden h-[52px] shrink-0 items-center gap-[4px] border-b border-solid border-border bg-surface px-[6px] max-md:flex">
+          <button
+            ref={menuButtonRef}
+            type="button"
+            aria-label="메뉴 열기"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+            className="flex size-[44px] shrink-0 items-center justify-center rounded-sm text-fg hover:bg-surface-chip"
+          >
+            <svg viewBox="0 0 20 20" fill="none" className="size-[20px]" aria-hidden="true">
+              <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </button>
+          <a href="/" aria-label="행사 홈" className="flex h-[44px] items-center">
+            <img alt="mice planner" src="/assets/mice-planner-logo.png" className="block h-[11px] w-[116px] object-contain brightness-0" />
+          </a>
+          <div className="h-px min-w-px flex-1" />
+          <TopbarSearch iconOnly />
+        </header>
+        {menuOpen ? <div aria-hidden="true" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-[60] bg-black/30 md:hidden" /> : null}
+        <div
+          className={`sticky top-0 h-screen shrink-0 self-start max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-[60] max-md:h-dvh max-md:w-[280px] max-md:max-w-[85vw] max-md:duration-200 motion-reduce:transition-none ${
+            // 열 때 visibility까지 전환하면 아직 숨은 상태라 닫기 버튼에 포커스가 가지 않는다.
+            menuOpen ? 'max-md:shadow-panel max-md:transition-[translate]' : 'max-md:invisible max-md:-translate-x-full max-md:transition-[translate,visibility]'
+          } ${sidebarHidden ? 'hidden max-md:block' : ''}`}
+        >
+          <Sidebar active={active} onClose={() => setMenuOpen(false)} />
+          <button
+            ref={closeButtonRef}
+            type="button"
+            aria-label="메뉴 닫기"
+            onClick={() => setMenuOpen(false)}
+            className="absolute right-[6px] top-[4px] hidden size-[44px] items-center justify-center rounded-sm text-xl text-fg-secondary hover:bg-surface-chip max-md:flex"
+          >
+            ×
+          </button>
         </div>
         <main className="min-w-0 flex-1">{children}</main>
       </div>

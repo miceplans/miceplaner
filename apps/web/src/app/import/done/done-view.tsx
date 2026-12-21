@@ -72,7 +72,7 @@ export function DoneView() {
   return (
     <div className="flex w-full flex-col items-center gap-[20px]">
       <div className="flex h-[313px] w-full flex-col items-center rounded-lg bg-surface px-[24px] py-[44px] shadow-card">
-        <div className="flex w-[515px] flex-col items-center">
+        <div className="flex w-[515px] max-w-full flex-col items-center">
           <div className="flex flex-col items-center">
             <div className="flex size-[64px] items-center justify-center rounded-full bg-success-bg">
               <img alt="" src={`${A}/success-icon.svg`} className="size-[30px]" />
@@ -84,7 +84,7 @@ export function DoneView() {
               </p>
             </div>
           </div>
-          <div className="flex w-full flex-col items-start gap-[12px] bg-surface-subtle p-[12px] text-xs whitespace-nowrap">
+          <div className="flex w-full flex-col items-start gap-[12px] bg-surface-subtle p-[12px] text-xs break-keep">
             <IssueList title="실패 행" items={result.failed} truncated={result.failedTruncated} tone="fail" />
             <IssueList title="유의 사항" items={result.warnings} truncated={result.warningsTruncated} tone="warn" />
           </div>

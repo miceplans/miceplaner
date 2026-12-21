@@ -65,17 +65,17 @@ export function MappingForm() {
   return (
     <div className="flex w-full flex-col items-start gap-[32px]">
       <div className="flex w-full flex-col items-start gap-[32px] rounded-lg bg-surface p-[24px] shadow-card">
-        <p className="m-0 text-lg font-semibold whitespace-nowrap text-fg">각 열이 어떤 행사 정보인지 알려 주세요</p>
+        <p className="m-0 text-lg font-semibold break-keep text-fg">각 열이 어떤 행사 정보인지 알려 주세요</p>
         <div className="flex w-full flex-col items-start gap-[16px]">
-          <div className="flex h-[24px] w-full items-start text-xs font-medium whitespace-nowrap text-fg-secondary">
+          <div className="flex h-[24px] w-full items-start text-xs font-medium whitespace-nowrap text-fg-secondary max-md:hidden">
             <div className="flex w-[330px] items-center py-[8px]">Excel 컬럼</div>
             <div className="flex min-w-px flex-1 items-center py-[8px]">시스템 속성</div>
           </div>
           <div className="flex w-full flex-col items-center gap-[24px]">
             <div className="flex w-full flex-col items-start gap-[12px]">
               {columns.map((c) => (
-                <div key={c.index} className="flex w-full items-center">
-                  <div className="flex w-[330px] items-center gap-[10px] self-stretch">
+                <div key={c.index} className="flex w-full items-center max-md:flex-col max-md:items-start max-md:gap-[6px]">
+                  <div className="flex w-[330px] max-w-full items-center gap-[10px] self-stretch">
                     <span className="flex size-[22px] items-center justify-center rounded-xs bg-surface-chip text-2xs font-medium text-fg-secondary">
                       {String.fromCharCode(65 + (c.index % 26))}
                     </span>
@@ -89,7 +89,7 @@ export function MappingForm() {
                       { value: UNMAPPED, label: '매핑 안 함 (위키 본문에 함께 저장)' },
                       ...TARGET_FIELDS.filter((f) => !used.has(f.value) || values[String(c.index)] === f.value).map((f) => ({ value: f.value, label: f.label })),
                     ]}
-                    className="w-[320px] shrink-0"
+                    className="w-[320px] shrink-0 max-md:w-full"
                   />
                 </div>
               ))}
@@ -98,18 +98,18 @@ export function MappingForm() {
         </div>
       </div>
       <div className="flex w-full flex-col items-start gap-[16px] rounded-lg bg-surface p-[24px] shadow-card">
-        <p className="m-0 text-lg font-semibold whitespace-nowrap text-fg">엑셀에 없는 값은 직접 입력해 주세요</p>
+        <p className="m-0 text-lg font-semibold break-keep text-fg">엑셀에 없는 값은 직접 입력해 주세요</p>
         <p className="m-0 text-sm text-fg-secondary">입력한 값은 모든 행에 똑같이 들어갑니다. 위에서 컬럼을 매핑했다면 그 값이 비어 있는 행에만 대신 쓰입니다.</p>
         <div className="flex w-full flex-col items-start gap-[12px]">
           {TARGET_FIELDS.map((f) => (
-            <div key={f.value} className="flex w-full items-center">
-              <span className="w-[330px] text-base whitespace-nowrap text-fg">{f.label}</span>
+            <div key={f.value} className="flex w-full items-center max-md:flex-col max-md:items-start max-md:gap-[6px]">
+              <span className="w-[330px] max-w-full text-base whitespace-nowrap text-fg">{f.label}</span>
               <Input
                 aria-label={`${f.label} 직접 입력`}
                 value={fixed[f.value] ?? ''}
                 placeholder={f.value === 'startDate' || f.value === 'endDate' ? '예: 2025-03-06' : '비워 두면 사용하지 않음'}
                 onChange={(e) => setFixed((v) => ({ ...v, [f.value]: e.target.value }))}
-                className="w-[320px] shrink-0"
+                className="w-[320px] shrink-0 max-md:w-full"
               />
             </div>
           ))}

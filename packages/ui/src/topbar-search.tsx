@@ -7,9 +7,16 @@ const SearchOpenContext = createContext<(() => void) | null>(null);
 export const SearchOpenProvider = SearchOpenContext.Provider;
 
 /** 상단바의 검색 버튼. 입력은 앱이 여는 검색 창에서 받는다. */
-export function TopbarSearch({ showKbd = true, className = '' }: { showKbd?: boolean; className?: string }): ReactNode {
+export function TopbarSearch({ showKbd = true, iconOnly = false, className = '' }: { showKbd?: boolean; /** 모바일 머리글용 아이콘 버튼 */ iconOnly?: boolean; className?: string }): ReactNode {
   const open = useContext(SearchOpenContext);
   if (!open) return null;
+  if (iconOnly) {
+    return (
+      <button type="button" aria-label="검색 열기" aria-haspopup="dialog" onClick={open} className={`flex size-[44px] shrink-0 items-center justify-center rounded-sm hover:bg-surface-chip ${className}`}>
+        <img alt="" src="/assets/flow/search-icon.svg" className="size-[20px]" />
+      </button>
+    );
+  }
   return (
     <button
       type="button"

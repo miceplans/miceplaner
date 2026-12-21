@@ -76,7 +76,7 @@ export function Topbar(): ReactNode {
   const toggleSidebar = useSidebarToggle();
   return (
     <div className="flex h-[56px] w-full shrink-0 items-center gap-[12px] border-b border-solid border-border bg-surface px-[16px]">
-      <button type="button" aria-label="사이드바 토글" onClick={toggleSidebar} className="flex size-[28px] shrink-0 items-center justify-center rounded-sm hover:bg-surface-chip">
+      <button type="button" aria-label="사이드바 토글" onClick={toggleSidebar} className="flex size-[28px] shrink-0 items-center justify-center rounded-sm hover:bg-surface-chip max-md:hidden">
         <img alt="" src={`${A}/6fc38.svg`} className="size-[16px]" />
       </button>
       <div className="flex h-full shrink-0 items-center gap-[6px] text-base">
@@ -104,10 +104,10 @@ const tabIcon = (name: string): string => (name.startsWith('/') ? name : `${A}/$
 export function ViewTabs({ tabs, active, bordered = false, onChange, action }: { tabs: ViewTab[]; active: number; bordered?: boolean; onChange?: (index: number) => void; action?: ReactNode }): ReactNode {
   return (
     <div className={`flex h-[52px] w-full shrink-0 items-center px-[24px] max-md:px-[8px] ${bordered ? 'border-b border-solid border-border' : ''}`}>
-      <div className="flex h-full min-w-max items-start gap-[2px]">
+      <div className="flex h-full min-w-max items-start gap-[2px] max-md:min-w-0 max-md:overflow-x-auto">
         {tabs.map((t, i) => {
           const on = i === active;
-          const cls = `flex h-full items-center gap-[7px] px-[12px] text-base ${
+          const cls = `flex h-full shrink-0 items-center gap-[7px] px-[12px] text-base max-md:px-[10px] ${
             on ? 'border-b-2 border-solid border-brand font-medium text-brand' : 'text-fg-secondary hover:text-fg'
           }`;
           const body = (
@@ -127,7 +127,7 @@ export function ViewTabs({ tabs, active, bordered = false, onChange, action }: {
           );
         })}
       </div>
-      {action ? <div className="ml-auto flex shrink-0 items-center">{action}</div> : null}
+      {action ? <div className="ml-auto flex shrink-0 items-center max-md:pl-[8px]">{action}</div> : null}
     </div>
   );
 }

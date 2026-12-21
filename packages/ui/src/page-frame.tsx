@@ -38,26 +38,29 @@ export function FlowTopbar({
 }): ReactNode {
   const toggleSidebar = useSidebarToggle();
   return (
-    <div className="flex h-[56px] w-full shrink-0 items-center gap-[12px] border-b border-solid border-border bg-surface px-[16px] max-md:h-auto max-md:min-h-[56px] max-md:flex-wrap max-md:py-[10px]">
+    <div className="flex h-[56px] w-full shrink-0 items-center gap-[12px] border-b border-solid border-border bg-surface px-[16px]">
       {showToggle ? (
-        <button type="button" aria-label="사이드바 토글" onClick={toggleSidebar} className="flex size-[28px] shrink-0 items-center justify-center rounded-sm hover:bg-surface-chip">
+        <button type="button" aria-label="사이드바 토글" onClick={toggleSidebar} className="flex size-[28px] shrink-0 items-center justify-center rounded-sm hover:bg-surface-chip max-md:hidden">
           <img alt="" src={`${A}/toggle-icon.svg`} className="size-[16px]" />
         </button>
       ) : null}
       <div className="flex h-full min-w-0 items-center gap-[6px]">
         {leading}
-        {title ? <p className="whitespace-nowrap text-base font-semibold text-fg">{title}</p> : null}
+        {title ? <p title={title} className="truncate text-base font-semibold text-fg">{title}</p> : null}
         {breadcrumb ? (
           <>
-            <p className="whitespace-nowrap text-base text-fg-secondary">{breadcrumb[0]}</p>
-            <img alt="" src={`${A}/crumb-chevron.svg`} className="size-[13px]" />
-            <p className="whitespace-nowrap text-base font-semibold text-fg">{breadcrumb[1]}</p>
+            <p className="shrink-0 whitespace-nowrap text-base text-fg-secondary">{breadcrumb[0]}</p>
+            <img alt="" src={`${A}/crumb-chevron.svg`} className="size-[13px] shrink-0" />
+            <p title={breadcrumb[1]} className="truncate text-base font-semibold text-fg">{breadcrumb[1]}</p>
           </>
         ) : null}
       </div>
       <div className="h-px min-w-px flex-1" />
-      <TopbarInstall />
-      <TopbarSearch showKbd={showKbd} className="max-md:order-3 max-md:w-full" />
+      {/* 모바일에서는 검색을 앱 머리글, 앱 설치를 메뉴 서랍에 둔다(AppShell). */}
+      <div className="contents max-md:hidden">
+        <TopbarInstall />
+        <TopbarSearch showKbd={showKbd} />
+      </div>
       <a href="/events/new" className="flex h-[30px] shrink-0 items-center gap-[6px] rounded-sm bg-brand px-[12px]">
         <img alt="" src={`${A}/plus-icon.svg`} className="size-[14px]" />
         <span className="whitespace-nowrap text-base font-semibold text-fg-inverse">행사 추가</span>

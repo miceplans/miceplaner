@@ -112,7 +112,7 @@ export function LeaveCalendar({ employees, me }: { employees: LeaveEmployee[]; m
 
   return (
     <div className="flex w-full flex-col items-start gap-[12px]">
-      <div className="flex w-full items-center gap-[12px]">
+      <div className="flex w-full items-center gap-[12px] max-md:flex-wrap">
         <h2 className="m-0 whitespace-nowrap text-lg font-semibold text-fg">휴가 캘린더</h2>
         <div className="flex items-center gap-[4px]">
           <button type="button" aria-label="이전 달" onClick={() => move(-1)} className="flex size-[24px] cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-fg-secondary hover:bg-surface-sunken">
@@ -125,7 +125,7 @@ export function LeaveCalendar({ employees, me }: { employees: LeaveEmployee[]; m
             ›
           </button>
         </div>
-        <div className="h-px min-w-px flex-1" />
+        <div className="h-px min-w-px flex-1 max-md:hidden" />
         <div className="flex items-center gap-[8px]">
           <span className="flex items-center gap-[4px] whitespace-nowrap rounded-md bg-info-bg px-[8px] py-[3px] text-2xs font-medium text-brand-blue">
             <img alt="" src="/assets/leave/work.svg" className="size-[14px]" />
@@ -136,7 +136,7 @@ export function LeaveCalendar({ employees, me }: { employees: LeaveEmployee[]; m
             대휴 잔여 {compRemaining}일
           </span>
         </div>
-        <div className="flex items-center gap-[12px]">
+        <div className="flex items-center gap-[12px] max-md:flex-wrap max-md:gap-y-[6px]">
           {LEAVE_KINDS.map((k) => (
             <span key={k.kind} className="flex items-center gap-[4px] whitespace-nowrap text-2xs text-fg-secondary">
               <img alt="" src={k.icon} className="size-[14px]" />

@@ -126,8 +126,8 @@ export function NotificationsView() {
         <div className="h-px min-w-px flex-1" />
       </div>
       <div className="relative flex min-h-px flex-1 flex-col bg-surface">
-        <div className="flex h-[52px] shrink-0 items-center gap-[10px] border-b border-solid border-border px-[24px]">
-          <div className="flex h-full items-start gap-[2px]" role="tablist">
+        <div className="flex h-[52px] shrink-0 items-center gap-[10px] border-b border-solid border-border px-[24px] max-md:gap-[6px] max-md:px-[12px]">
+          <div className="flex h-full items-start gap-[2px] max-md:min-w-0 max-md:overflow-x-auto" role="tablist">
             {TABS.map((t) => {
               const on = tab === t.key;
               return (
@@ -137,9 +137,9 @@ export function NotificationsView() {
                   role="tab"
                   aria-selected={on}
                   onClick={() => setTab(t.key)}
-                  className={`flex h-full items-center gap-[7px] px-[12px] ${on ? 'border-b-2 border-solid border-brand' : ''}`}
+                  className={`flex h-full shrink-0 items-center gap-[7px] px-[12px] max-md:gap-[4px] max-md:px-[8px] ${on ? 'border-b-2 border-solid border-brand' : ''}`}
                 >
-                  <img alt="" src={`${A}/${t.icon}.svg`} className="size-[15px]" />
+                  <img alt="" src={`${A}/${t.icon}.svg`} className="size-[15px] max-md:hidden" />
                   <span className={`whitespace-nowrap text-base ${on ? 'font-medium text-brand' : 'text-fg-secondary'}`}>{t.label}</span>
                   <span className={`whitespace-nowrap text-xs ${on ? 'text-brand' : 'text-fg-tertiary'}`}>{t.count}</span>
                 </button>
@@ -151,10 +151,10 @@ export function NotificationsView() {
             type="button"
             disabled={markAllMutation.isPending}
             onClick={() => markAllMutation.mutate()}
-            className="flex h-[30px] items-center gap-[6px] rounded-sm border border-solid border-border bg-surface px-[11px] disabled:opacity-50"
+            className="flex h-[30px] shrink-0 items-center gap-[6px] rounded-sm border border-solid border-border bg-surface px-[11px] disabled:opacity-50"
           >
             <img alt="" src={`${A}/mark-icon.svg`} className="size-[13px]" />
-            <span className="whitespace-nowrap text-base font-medium text-fg-secondary">모두 읽음 처리</span>
+            <span className="whitespace-nowrap text-base font-medium text-fg-secondary">모두 읽음<span className="max-md:hidden"> 처리</span></span>
           </button>
           <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSettingsOpen(false); }}>
             <button
@@ -179,7 +179,7 @@ export function NotificationsView() {
             )}
           </div>
         </div>
-        <div className="flex min-h-px w-full flex-1 flex-col items-start gap-[18px] px-[24px] py-[20px]">
+        <div className="flex min-h-px w-full flex-1 flex-col items-start gap-[18px] px-[24px] py-[20px] max-md:px-[16px]">
           {groups.map((g) => (
             <div key={g.label} className="flex w-full flex-col items-start gap-[18px]">
               <div className="flex w-full items-center gap-[8px]">

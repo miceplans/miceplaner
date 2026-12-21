@@ -68,14 +68,14 @@ export function PreviewClient() {
   return (
     <div className="flex w-full flex-col items-start gap-[28px]">
       <div className="flex w-full flex-col items-start gap-[8px]">
-        <p className="m-0 text-base whitespace-nowrap text-fg">
+        <p className="m-0 text-base break-keep text-fg">
           총 <b>{validation.total}</b>행 중 <b className="text-brand">{validation.valid}</b>행을 가져옵니다
           {validation.invalid > 0 && <span className="text-fg-secondary"> · {validation.invalid}행 실패 (아래 표의 비고 참고)</span>}
         </p>
         {validation.truncated && <p className="m-0 text-xs text-fg-tertiary">표는 처음 50행까지만 보여 줍니다.</p>}
       </div>
-      <div className="flex w-full flex-col items-start rounded-lg bg-surface p-[24px] shadow-card">
-        <div className="flex w-full flex-col items-start" role="table" aria-label="가져오기 미리보기">
+      <div className="flex w-full flex-col items-start rounded-lg bg-surface p-[24px] shadow-card max-md:overflow-x-auto max-md:p-[16px]">
+        <div className="flex w-full flex-col items-start max-md:min-w-[712px]" role="table" aria-label="가져오기 미리보기">
           <div role="row" className="flex h-[32px] w-full items-start border-b border-solid border-border bg-surface">
             {COLS.map((c) => (
               <Cell key={c.label} w={c.w} className="text-2xs font-medium whitespace-nowrap text-fg-secondary">

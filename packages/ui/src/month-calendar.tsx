@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type MouseEvent, type ReactNode } from 'react';
+import { agendaDate, monthAgenda, type AgendaItem } from './month-agenda';
 import { SidePeekPanel } from './side-peek';
 import { type SidePeekStore } from './side-peek-base';
 import { type PersonalTodo } from './personal-todo';
@@ -303,17 +304,17 @@ export function MonthCalendar({
   return (
     <div className="flex w-full flex-col items-center" style={{ gap: gridGap }}>
       {peek ? <SidePeekPanel title={peek.title} date={peek.date} agenda={[]} members={peekMembers} storageKey={peek.key} store={peekStore} onClose={() => setPeek(null)} /> : null}
-      <div className="flex shrink-0 items-center gap-[17.895px]">
-        <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)} className="size-[26.842px] rounded-sm hover:bg-surface-chip">
+      <div className="flex shrink-0 items-center gap-[17.895px] max-md:w-full max-md:gap-[4px] max-md:px-[12px]">
+        <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)} className="size-[26.842px] rounded-sm hover:bg-surface-chip max-md:size-[40px] max-md:shrink-0 max-md:p-[10px]">
           <img alt="" src={`${A}/4f176.svg`} className="size-full" />
         </button>
-        <p className="whitespace-nowrap text-3xl font-semibold text-fg">{title}</p>
-        <button type="button" aria-label="다음 달" onClick={() => moveMonth(1)} className="size-[26.842px] rounded-sm hover:bg-surface-chip">
+        <p className="whitespace-nowrap text-3xl font-semibold text-fg max-md:text-xl">{title}</p>
+        <button type="button" aria-label="다음 달" onClick={() => moveMonth(1)} className="size-[26.842px] rounded-sm hover:bg-surface-chip max-md:size-[40px] max-md:shrink-0 max-md:p-[10px]">
           <img alt="" src={`${A}/2e379.svg`} className="size-full" />
         </button>
-        {headerAddon}
+        {headerAddon ? <div className="contents max-md:ml-auto max-md:block">{headerAddon}</div> : null}
       </div>
-      <div className="flex w-full flex-1 flex-col items-center overflow-x-auto pb-[24px]" style={{ paddingInline: padX }}>
+      <div className="flex w-full flex-1 flex-col items-center overflow-x-auto pb-[24px] max-md:px-[12px]! max-md:pb-0" style={{ paddingInline: padX }}>
         <div className="flex h-[32px] w-full shrink-0 items-start bg-surface">
           {WEEKDAYS.map((w) => (
             <div key={w} className="flex h-full flex-1 items-center justify-center text-xs font-medium text-fg-tertiary">
@@ -350,7 +351,7 @@ export function MonthCalendar({
                 <div
                   key={ci}
                   onClick={cell.d === undefined ? undefined : () => onDaySelect ? onDaySelect(peekKey(cell.d!).slice(4)) : setPeek({ title: `${cell.d}일 일정`, date: `${title} ${cell.d}일`, day: cell.d!, key: peekKey(cell.d!) })}
-                  className={`relative flex h-full flex-col items-start gap-[4px] px-[8px] pb-[6px] pt-[8px] ${cell.d === undefined ? '' : 'cursor-pointer hover:bg-surface-muted'} ${
+                  className={`relative flex h-full flex-col items-start gap-[4px] px-[8px] pb-[6px] pt-[8px] max-md:px-[4px] ${cell.d === undefined ? '' : 'cursor-pointer hover:bg-surface-muted'} ${
                     cell.d === undefined ? 'bg-surface-subtle' : 'bg-surface'
                   } ${border}`}
                 >
@@ -359,15 +360,15 @@ export function MonthCalendar({
                       <span className="flex size-[22px] items-center justify-center rounded-lg bg-brand text-xs font-semibold text-fg-inverse">
                         {cell.d}
                       </span>
-                      <span className="text-2xs font-medium text-fg-tertiary">({WEEKDAYS[ci]})</span>
+                      <span className="text-2xs font-medium text-fg-tertiary max-md:hidden">({WEEKDAYS[ci]})</span>
                     </span>
                   ) : cell.d !== undefined ? (
                     <span className="shrink-0 whitespace-nowrap text-sm text-fg-secondary">
-                      {cell.d} <span className="text-2xs text-fg-tertiary">({WEEKDAYS[ci]})</span>
+                      {cell.d} <span className="text-2xs text-fg-tertiary max-md:hidden">({WEEKDAYS[ci]})</span>
                     </span>
                   ) : null}
                   {hiddenByDay[ci] ? (
-                    <span className="absolute right-[6px] top-[10px] text-2xs font-medium text-fg-tertiary">
+                    <span className="absolute right-[6px] top-[10px] max-md:right-[3px] text-2xs font-medium text-fg-tertiary">
                       +{hiddenByDay[ci]}
                     </span>
                   ) : null}
@@ -405,6 +406,51 @@ export function MonthCalendar({
           );
         })}
       </div>
+      <MonthAgenda
+        items={monthAgenda(cursor, events, todos)}
+        onEventSelect={onEventSelect}
+        onTodo={(todo, start) => {
+          if (onTodoSelect) return onTodoSelect(todo.id);
+          // 지난달에 시작한 항목은 달력 칸과 같이 이 달 1일을 기준으로 연다.
+          const day = start.slice(0, 7) === peekKey(1).slice(4, 11) ? Number(start.slice(8, 10)) : 1;
+          setPeek({ title: todo.title, date: `${title} ${day}일`, day, key: peekKey(day, todo.title) });
+        }}
+      />
     </div>
+  );
+}
+
+/** 모바일 전용 월 일정 목록. */
+function MonthAgenda({ items, onEventSelect, onTodo }: { items: AgendaItem[]; onEventSelect?: (id: string) => void; onTodo: (todo: PersonalTodo, start: string) => void }): ReactNode {
+  const row = 'flex min-h-[52px] w-full items-center gap-[10px] px-[14px] py-[8px] text-left no-underline';
+  return (
+    <section aria-label="이 달의 일정 목록" className="hidden w-full flex-col gap-[8px] px-[12px] pb-[96px] max-md:flex">
+      <h2 className="m-0 text-md font-semibold text-fg">이 달의 일정 <span className="font-medium text-fg-tertiary">{items.length}</span></h2>
+      {items.length ? (
+        <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-lg border border-solid border-border p-0">
+          {items.map((item) => {
+            const body = (
+              <>
+                {item.event ? <span aria-hidden="true" style={{ backgroundColor: item.color ?? undefined }} className={`h-[32px] w-[4px] shrink-0 rounded-full ${item.color ? '' : 'bg-brand-pink'}`} /> : <span className="flex w-[4px] shrink-0 justify-center"><TodoStripeDot /></span>}
+                <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+                  <span title={item.title} className={`truncate text-base font-medium ${item.done ? 'text-fg-tertiary line-through' : 'text-fg'}`}>{item.title}</span>
+                  <span className="text-xs text-fg-secondary">{item.start === item.end ? agendaDate(item.start) : `${agendaDate(item.start)} ~ ${agendaDate(item.end)}`}</span>
+                </span>
+              </>
+            );
+            const { event, todo } = item;
+            return (
+              <li key={item.key}>
+                {event && !onEventSelect ? (
+                  <a href={event.href} className={row}>{body}</a>
+                ) : (
+                  <button type="button" onClick={() => (event ? onEventSelect?.(event.id) : todo && onTodo(todo, item.start))} className={row}>{body}</button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="m-0 rounded-lg border border-solid border-border px-[14px] py-[16px] text-center text-sm text-fg-tertiary">이 달에는 일정이 없습니다.</p>}
+    </section>
   );
 }
