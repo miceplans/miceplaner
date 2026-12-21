@@ -5,6 +5,7 @@ export * from './status-tag';
 export * from './sidebar';
 export * from './page-frame';
 export * from './topbar-search';
+export * from './topbar-install';
 export * from './table';
 export * from './import-stepper';
 export * from './schedule';

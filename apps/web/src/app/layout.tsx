@@ -1,3 +1,4 @@
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { ToastViewport } from '@miceplans/ui';
 import { AgentChat } from './agent-chat';
@@ -6,9 +7,15 @@ import { GlobalSearch } from './global-search';
 import { Providers } from './providers';
 import './globals.css';
 
-export const metadata = {
+export const metadata: Metadata = {
   title: 'MICEPLANNER',
-  icons: { icon: '/assets/miceplaner-favicon.png' },
+  manifest: '/manifest.json',
+  icons: { icon: '/assets/miceplaner-favicon.png', apple: '/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'MICEPLANNER', statusBarStyle: 'default' },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#ffffff',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
