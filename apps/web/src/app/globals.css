@@ -7,9 +7,11 @@ html, body { margin: 0; font-family: var(--font-sans); }
 * { box-sizing: border-box; }
 @media (max-width: 767px) {
   html, body { min-width: 0; overflow-x: hidden; }
+  /* iOS는 16px보다 작은 입력칸을 누르면 화면을 확대한다. 입력값은 16px로 두고, 주변 글자보다 커 보이는 안내 문구만 본문 크기로 맞춘다. */
   input, textarea, select { font-size: 16px; }
+  input::placeholder, textarea::placeholder { font-size: 13px; }
+  /* 표의 최소 폭은 표마다 정한다(여기서 정하면 표에 지정한 값을 덮어써 칸이 눌린다). */
   .mobile-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .mobile-table-scroll > * { min-width: 760px; }
 }
 
 /* 개인 일정(내 일정) 칩 빗금 배경 — 배경색 위에 겹쳐 그려진다 */

@@ -136,10 +136,10 @@ export function PartnersView() {
 
   return (
     <PageFrame topbar={<FlowTopbar title="외부 협력사" />}>
-      <div className="flex min-h-px flex-1 flex-col items-start gap-[16px] px-[24px] py-[20px]">
+      <div className="flex min-h-px flex-1 flex-col items-start gap-[16px] px-[24px] py-[20px] max-md:px-[16px]">
         {partnersQuery.isSuccess && fieldsQuery.isSuccess ? <LocalPartnersNotice partners={partners} fields={fields} onMoved={() => void refresh()} /> : null}
-        <div className="flex w-full items-center gap-[12px]">
-          <div className="flex items-center gap-[6px]" role="tablist" aria-label="분야별 필터">
+        <div className="flex w-full items-center gap-[12px] max-md:flex-wrap">
+          <div className="flex items-center gap-[6px] max-md:w-full max-md:overflow-x-auto max-md:[&>button]:shrink-0" role="tablist" aria-label="분야별 필터">
             {['전체', ...fields].map((f) => {
               const on = filter === f;
               const count = f === '전체' ? partners.length : partners.filter((p) => p.field === f).length;
@@ -180,7 +180,7 @@ export function PartnersView() {
             <option value="field">분야순</option>
             <option value="manager">담당자순</option>
           </Select>
-          <label className="flex h-[30px] w-[220px] items-center gap-[8px] rounded-sm bg-surface-chip px-[10px]">
+          <label className="flex h-[30px] w-[220px] items-center max-md:min-w-0 max-md:flex-1 gap-[8px] rounded-sm bg-surface-chip px-[10px]">
             <svg viewBox="0 0 16 16" fill="none" className="size-[13px] shrink-0" aria-hidden="true">
               <circle cx="7" cy="7" r="4.5" stroke="currentColor" className="text-fg-tertiary" strokeWidth="1.5" />
               <path d="M10.5 10.5 14 14" stroke="currentColor" className="text-fg-tertiary" strokeWidth="1.5" strokeLinecap="round" />
@@ -206,8 +206,8 @@ export function PartnersView() {
             + 협력사 추가
           </button>
         </div>
-        <div className="flex w-full flex-col items-start rounded-lg border border-solid border-border">
-          <div className="flex h-[36px] w-full shrink-0 items-center gap-[12px] border-b border-solid border-border bg-surface-sunken px-[16px] text-2xs font-semibold tracking-[0.4px] text-fg-tertiary">
+        <div className="flex w-full flex-col items-start rounded-lg border border-solid border-border max-md:overflow-x-auto">
+          <div className="flex h-[36px] w-full shrink-0 items-center gap-[12px] max-md:min-w-[1100px] border-b border-solid border-border bg-surface-sunken px-[16px] text-2xs font-semibold tracking-[0.4px] text-fg-tertiary">
             <span className="w-[180px] shrink-0">업체</span>
             <span className="w-[90px] shrink-0">분야</span>
             <span className="w-[110px] shrink-0">담당자</span>
@@ -280,7 +280,7 @@ export function PartnersView() {
             return (
               <div
                 key={p.id}
-                className={`group flex w-full shrink-0 items-center gap-[12px] px-[16px] py-[10px] ${i < rows.length - 1 ? 'border-b border-solid border-border' : ''}`}
+                className={`group flex w-full shrink-0 items-center gap-[12px] max-md:min-w-[1100px] px-[16px] py-[10px] ${i < rows.length - 1 ? 'border-b border-solid border-border' : ''}`}
               >
                 <div className="flex w-[180px] shrink-0 items-center text-sm font-semibold text-fg">{cell('name', 'w-full', p.name)}</div>
                 <div className={`flex h-[22px] w-[90px] shrink-0 items-center rounded-sm px-[8px] text-2xs font-bold text-fg-secondary`}>

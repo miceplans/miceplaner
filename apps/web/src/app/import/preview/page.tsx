@@ -29,12 +29,12 @@ export default function ImportPreviewPage() {
         }
         mainClassName="items-center"
       >
-        <div className="flex shrink-0 flex-col items-start gap-[168px]">
-          <div className="flex w-[760px] flex-col items-start py-[60px]">
+        <div className="flex w-full max-w-[760px] shrink-0 flex-col items-start gap-[168px] max-md:px-[16px]">
+          <div className="flex w-full flex-col items-start py-[60px] max-md:py-[32px]">
             <h1 className="m-0 w-[209px] text-xl font-bold whitespace-nowrap text-fg">Excel에서 행사 가져오기</h1>
-            <div className="flex flex-col items-start gap-[28px]">
+            <div className="flex w-full flex-col items-start gap-[28px]">
               <ImportStepper current={4} />
-              <Suspense fallback={<div className="h-[296px] w-[760px] rounded-lg bg-surface shadow-card" />}>
+              <Suspense fallback={<div className="h-[296px] w-full rounded-lg bg-surface shadow-card" />}>
                 <PreviewClient />
               </Suspense>
             </div>

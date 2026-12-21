@@ -135,7 +135,9 @@ AI 기능은 브랜드 레드와 분리된 바이올렛 계열 액센트를 쓴�
 | Client 상태 필(`ScheduleStatus`) | `StatusTag` 톤을 쓴다. 완료=success, 진행중=progress, 예정=review |
 | 테이블 행 | 헤더 h36 · 스케줄 h44 · 목록 h48 |
 | 목록 표(`TableFrame`·`TableHeader`·`TableRow`·`TableMessage`) | 틀 rounded-lg + `border-border` · 헤더 h36 `bg-surface-sunken` 11/600 tracking 0.4px tertiary · 행 min-h48 px16 행 사이 `border-b` |
-| 사이드바(`SidebarLogo`·`SidebarNav`·`SidebarNavLink`) | 폭 240 · `bg-surface-sidebar` · 로고 행 h52 · 항목 h32 px10 rounded-sm, 활성 `bg-border` + 600 · 모바일은 상단 가로 막대 |
+| 사이드바(`SidebarLogo`·`SidebarNav`·`SidebarNavLink`) | 폭 240 · `bg-surface-sidebar` · 로고 행 h52 · 항목 h32 px10 rounded-sm, 활성 `bg-border` + 600 · 모바일은 왼쪽에서 여는 메뉴 서랍(폭 280, 항목 h44) |
+| 모바일 머리글(`AppShell`) | 767px 이하. h52 고정 · 메뉴(☰) · 로고 · 검색 아이콘(각 44×44). 상단바의 검색·앱 설치·사이드바 토글은 숨기고, 앱 설치는 메뉴 서랍에 둔다 |
+| 월간 캘린더(`MonthCalendar`) 모바일 | 날짜 옆 요일을 숨기고 월 제목 20px. 달력 아래에 그 달의 행사·할 일 목록(행 h52)을 보여 준다 |
 | 앱 프레임 | 기준 폭 1440(Figma) · 사이드바 240 · 콘텐츠 카드 최대 760. 실제 화면은 폭 고정 없이 늘어난다 |
 | 토글(`Toggle`) | 트랙 h20·w34·rounded-full · 손잡이 16px · 켬 `bg-brand` |
 | 세그먼트(`SegmentControl`) | rounded-full 컨테이너 · 활성 항목 `bg-surface`+`shadow-segment` |

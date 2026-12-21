@@ -359,10 +359,10 @@ export function EventDetailView() {
 
   return (
     <div className="flex min-h-full w-full flex-col gap-[20px] bg-surface px-[28px] py-[24px] max-md:px-[16px]">
-      <div className="flex flex-col items-start pb-[40px] pt-[44px]">
+      <div className="flex flex-col items-start pb-[40px] pt-[44px] max-md:pb-[16px] max-md:pt-0">
         <div className="flex w-full items-center gap-[12px] max-lg:flex-wrap">
           <span aria-hidden style={{ backgroundColor: event.color }} className="h-[33px] w-[9px] shrink-0 rounded-sm" />
-          <h1 title={event.name} className="m-0 min-w-0 flex-1 truncate text-[28px] font-bold text-fg">{event.name}</h1>
+          <h1 title={event.name} className="m-0 min-w-0 flex-1 truncate text-[28px] font-bold text-fg max-md:whitespace-normal max-md:break-keep max-md:text-2xl">{event.name}</h1>
           <div className="flex shrink-0 items-center gap-[8px] max-lg:w-full max-lg:flex-wrap">
             {canInvite && (
               <button
@@ -375,16 +375,20 @@ export function EventDetailView() {
             )}
             {real && (
               <>
+                <span className="flex items-center gap-[8px]">
                 <span className="whitespace-nowrap text-base text-fg-secondary" title="로그인하지 않은 방문자에게 고객 포털 캘린더에서 행사명과 기간을 보여 줍니다">공개 캘린더</span>
                 <Toggle checked={real.publicVisible} onChange={changePublicVisible} ariaLabel="비로그인 공개 캘린더 노출 변경" />
-                <span aria-hidden className="mx-[4px] h-[16px] w-px bg-border-strong" />
+                </span>
+                <span aria-hidden className="max-md:hidden mx-[4px] h-[16px] w-px bg-border-strong" />
               </>
             )}
-            <span className="whitespace-nowrap text-base text-fg-secondary">Client에게 공개</span>
-            <Toggle checked={isPublic} onChange={setIsPublic} ariaLabel="Client 공개 상태 변경" />
+            <span className="flex items-center gap-[8px]">
+              <span className="whitespace-nowrap text-base text-fg-secondary">Client에게 공개</span>
+              <Toggle checked={isPublic} onChange={setIsPublic} ariaLabel="Client 공개 상태 변경" />
+            </span>
             {canDelete && (
               <>
-                <span aria-hidden className="mx-[4px] h-[16px] w-px bg-border-strong" />
+                <span aria-hidden className="max-md:hidden mx-[4px] h-[16px] w-px bg-border-strong" />
                 <button
                   type="button"
                   disabled={removeEvent.isPending}
