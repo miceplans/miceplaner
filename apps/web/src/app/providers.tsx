@@ -6,6 +6,7 @@ import { SidebarRecentProvider, SidebarUserProvider, type SidebarUser } from '@m
 import { ApiError, getToken } from '../lib/api';
 import { useEventsList, useGetMe } from '../lib/api/generated/endpoints';
 import { DesktopNotifications } from './desktop-notifications';
+import { PwaInstallProvider } from './pwa-install';
 import { RealtimeProvider } from './realtime-provider';
 
 /**
@@ -62,5 +63,16 @@ export function Providers({ children }: { children: ReactNode }) {
         },
       }),
   );
-  return <QueryClientProvider client={client}><RealtimeProvider><DesktopNotifications /><SidebarUser><SidebarRecentEvents>{children}</SidebarRecentEvents></SidebarUser></RealtimeProvider></QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <RealtimeProvider>
+        <DesktopNotifications />
+        <PwaInstallProvider>
+          <SidebarUser>
+            <SidebarRecentEvents>{children}</SidebarRecentEvents>
+          </SidebarUser>
+        </PwaInstallProvider>
+      </RealtimeProvider>
+    </QueryClientProvider>
+  );
 }

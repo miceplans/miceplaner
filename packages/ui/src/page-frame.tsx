@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useSidebarToggle } from './sidebar';
 import { TopbarSearch } from './topbar-search';
+import { TopbarInstall } from './topbar-install';
 
 const A = '/assets/flow';
 
@@ -55,6 +56,7 @@ export function FlowTopbar({
         ) : null}
       </div>
       <div className="h-px min-w-px flex-1" />
+      <TopbarInstall />
       <TopbarSearch showKbd={showKbd} className="max-md:order-3 max-md:w-full" />
       <a href="/events/new" className="flex h-[30px] shrink-0 items-center gap-[6px] rounded-sm bg-brand px-[12px]">
         <img alt="" src={`${A}/plus-icon.svg`} className="size-[14px]" />
