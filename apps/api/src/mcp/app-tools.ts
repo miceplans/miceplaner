@@ -29,6 +29,22 @@ export type McpToolDef = { name: string; description: string; inputSchema: Schem
 
 const components = (openapi as { components?: { schemas?: Record<string, Schema> } }).components?.schemas ?? {};
 
+/**
+ * OpenAPI 3.0의 경계 표기(`minimum: 0, exclusiveMinimum: true`)를 MCP가 쓰는 JSON Schema 표기(`exclusiveMinimum: 0`)로 바꾼다.
+ * 불리언을 그대로 주면 Claude 등이 스키마가 틀렸다며 그 도구를 통째로 뺀다.
+ */
+const toJsonSchemaBounds = (schema: Schema): Schema => {
+  const result = { ...schema };
+  for (const [bound, exclusive] of [['minimum', 'exclusiveMinimum'], ['maximum', 'exclusiveMaximum']] as const) {
+    if (typeof result[exclusive] !== 'boolean') continue;
+    if (result[exclusive] && typeof result[bound] === 'number') {
+      result[exclusive] = result[bound];
+      delete result[bound];
+    } else delete result[exclusive];
+  }
+  return result;
+};
+
 /** 에이전트가 따로 찾아보지 않아도 되게 $ref를 펼친다. 순환 참조는 빈 객체로 끊는다. */
 const inline = (value: unknown, seen: string[] = []): unknown => {
   if (Array.isArray(value)) return value.map((v) => inline(v, seen));
@@ -38,7 +54,7 @@ const inline = (value: unknown, seen: string[] = []): unknown => {
     const name = ref.replace('#/components/schemas/', '');
     return seen.includes(name) || !components[name] ? {} : inline(components[name], [...seen, name]);
   }
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, inline(v, seen)]));
+  return toJsonSchemaBounds(Object.fromEntries(Object.entries(value).map(([k, v]) => [k, inline(v, seen)])));
 };
 
 const isJson = (content: Record<string, unknown> | undefined) => !content || Object.keys(content).every((type) => type === 'application/json');
