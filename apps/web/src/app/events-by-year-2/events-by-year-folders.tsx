@@ -98,7 +98,7 @@ export function EventsByYearFolders() {
   return (
     <div className="flex w-full flex-col items-center leading-[normal]">
       <FrontClip />
-      <div className="flex shrink-0 flex-col items-start gap-[64px] py-[60px]">
+      <div className="flex w-full max-w-[860px] flex-col items-start gap-[64px] px-[24px] py-[60px] max-md:gap-[32px] max-md:px-[16px] max-md:py-[32px]">
         <div className="flex w-full items-start justify-between">
           <h1 className="m-0 whitespace-nowrap text-3xl font-bold tracking-[-1px] text-fg">연도별 행사</h1>
           <ViewToggle
@@ -110,7 +110,8 @@ export function EventsByYearFolders() {
             }}
           />
         </div>
-        <div className="grid w-[812px] shrink-0 grid-cols-3 gap-x-[40px] gap-y-[14px]">
+        {/* 창 폭에 맞춰 한 줄에 들어가는 만큼(최대 3개) 폴더를 놓는다. */}
+        <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(240px,1fr))] justify-items-center gap-x-[40px] gap-y-[14px]">
           {groups.map((g) => (
             <Folder
               key={g.year}
