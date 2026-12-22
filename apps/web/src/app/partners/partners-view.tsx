@@ -138,7 +138,7 @@ export function PartnersView() {
     <PageFrame topbar={<FlowTopbar title="외부 협력사" />}>
       <div className="flex min-h-px flex-1 flex-col items-start gap-[16px] px-[24px] py-[20px] max-md:px-[16px]">
         {partnersQuery.isSuccess && fieldsQuery.isSuccess ? <LocalPartnersNotice partners={partners} fields={fields} onMoved={() => void refresh()} /> : null}
-        <div className="flex w-full items-center gap-[12px] max-md:flex-wrap">
+        <div className="flex w-full flex-wrap items-center gap-[12px]">
           <div className="flex items-center gap-[6px] max-md:w-full max-md:overflow-x-auto max-md:[&>button]:shrink-0" role="tablist" aria-label="분야별 필터">
             {['전체', ...fields].map((f) => {
               const on = filter === f;
@@ -162,7 +162,7 @@ export function PartnersView() {
             <button
               type="button"
               onClick={() => setTagModal(true)}
-              className="flex h-[30px] items-center rounded-sm bg-surface-chip px-[11px] text-xs text-fg-tertiary hover:text-fg"
+              className="flex h-[30px] shrink-0 items-center whitespace-nowrap rounded-sm bg-surface-chip px-[11px] text-xs text-fg-tertiary hover:text-fg"
             >
               태그 관리
             </button>
@@ -206,8 +206,8 @@ export function PartnersView() {
             + 협력사 추가
           </button>
         </div>
-        <div className="flex w-full flex-col items-start rounded-lg border border-solid border-border max-md:overflow-x-auto">
-          <div className="flex h-[36px] w-full shrink-0 items-center gap-[12px] max-md:min-w-[1100px] border-b border-solid border-border bg-surface-sunken px-[16px] text-2xs font-semibold tracking-[0.4px] text-fg-tertiary">
+        <div className="flex w-full flex-col items-start rounded-lg border border-solid border-border overflow-x-auto">
+          <div className="flex h-[36px] w-full shrink-0 items-center gap-[12px] min-w-[1100px] border-b border-solid border-border bg-surface-sunken px-[16px] text-2xs font-semibold tracking-[0.4px] text-fg-tertiary">
             <span className="w-[180px] shrink-0">업체</span>
             <span className="w-[90px] shrink-0">분야</span>
             <span className="w-[110px] shrink-0">담당자</span>
@@ -280,7 +280,7 @@ export function PartnersView() {
             return (
               <div
                 key={p.id}
-                className={`group flex w-full shrink-0 items-center gap-[12px] max-md:min-w-[1100px] px-[16px] py-[10px] ${i < rows.length - 1 ? 'border-b border-solid border-border' : ''}`}
+                className={`group flex w-full shrink-0 items-center gap-[12px] min-w-[1100px] px-[16px] py-[10px] ${i < rows.length - 1 ? 'border-b border-solid border-border' : ''}`}
               >
                 <div className="flex w-[180px] shrink-0 items-center text-sm font-semibold text-fg">{cell('name', 'w-full', p.name)}</div>
                 <div className={`flex h-[22px] w-[90px] shrink-0 items-center rounded-sm px-[8px] text-2xs font-bold text-fg-secondary`}>

@@ -202,6 +202,9 @@ export function ClientListView() {
             </div>
           )}
           <div className="flex w-full flex-col items-start rounded-lg border border-solid border-border">
+            {/* 창이 좁으면 칸이 눌리지 않게 표만 가로로 스크롤한다. 추가 입력 행은 아래에 붙어 있도록 밖에 둔다. */}
+            <div className="w-full overflow-x-auto">
+            <div className="flex min-w-[1112px] flex-col">
             <div className="flex h-[36px] w-full shrink-0 items-center gap-[12px] border-b border-solid border-border bg-surface-sunken px-[16px] text-2xs font-semibold tracking-[0.4px] text-fg-tertiary">
               <div className="w-[20px] shrink-0" />
               <span className="w-[180px] shrink-0">고객사</span>
@@ -315,6 +318,8 @@ export function ClientListView() {
               </div>
               );
             })}
+            </div>
+            </div>
             {canAdd && (
               <form
                 onSubmit={(event) => { event.preventDefault(); void addClient(newName); }}
