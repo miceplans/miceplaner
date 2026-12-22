@@ -1,11 +1,11 @@
 import { CanActivate, ExecutionContext, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { findOauthTokenUser, getUserById, withContext } from '@miceplans/db';
+import { findBridgeDevice, findOauthTokenUser, getUserById, withContext } from '@miceplans/db';
 import { isRole } from '@miceplans/domain';
 import type { Pool } from '@miceplans/db';
 import { config } from '../config';
 import { DB_POOL } from '../tokens';
-import { MCP_AUTH_KEY, mcpChallenge, sha256 } from '../oauth/mcp-token';
+import { DEVICE_AUTH_KEY, MCP_AUTH_KEY, mcpChallenge, sha256 } from '../oauth/mcp-token';
 import { verifySession } from './jwt';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
@@ -31,6 +31,11 @@ export class JwtAuthGuard implements CanActivate {
       context.switchToHttp().getResponse().setHeader('WWW-Authenticate', mcpChallenge(token !== undefined));
       throw new UnauthorizedException('[401] 에이전트 연결이 필요합니다.');
     }
+    if (this.reflector.getAllAndOverride<boolean>(DEVICE_AUTH_KEY, [context.getHandler(), context.getClass()])) {
+      req.user = await this.deviceUser(token);
+      if (req.user) return true;
+      throw new UnauthorizedException('[401] 등록되지 않았거나 끊긴 기기입니다.');
+    }
     if (!token) throw new UnauthorizedException();
 
     let payload;
@@ -51,6 +56,17 @@ export class JwtAuthGuard implements CanActivate {
 
     req.user = { workspaceId: config.workspaceId, userId: user.id, role: user.role, name: user.name };
     return true;
+  }
+
+  /** 데스크톱 기기 토큰의 주인. 내부 직원이고 재직 중일 때만 받으며, DB 컨텍스트를 그 기기로 묶는다. */
+  private async deviceUser(token: string | undefined) {
+    if (!token?.startsWith('mice_device_')) return undefined;
+    const anonymous = { workspaceId: config.workspaceId, userId: '', role: 'client' as const };
+    const device = await withContext(this.pool, anonymous, (db) => findBridgeDevice(db, sha256(token)));
+    if (!device) return undefined;
+    const user = await withContext(this.pool, { ...anonymous, userId: device.ownerId }, (db) => getUserById(db, device.ownerId));
+    if (!user || user.employmentStatus !== 'active' || user.role === 'client') return undefined;
+    return { workspaceId: config.workspaceId, userId: user.id, role: user.role, name: user.name, bridgeDeviceId: device.deviceId };
   }
 
   /** 에이전트 연결 토큰의 주인. 웹 세션 토큰은 받지 않는다. 역할은 토큰이 아니라 DB의 현재 값을 쓴다. */

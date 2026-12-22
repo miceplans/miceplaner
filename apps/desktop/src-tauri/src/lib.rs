@@ -1,5 +1,8 @@
+#[cfg(desktop)]
+mod bridge;
+
 /// 데스크톱은 정적 웹 UI를 WebView에 표시하는 얇은 셸이다.
-/// 업무 규칙·API 인증·DB 접근은 웹과 API 계층에만 둔다.
+/// 업무 규칙·API 인증·DB 접근은 웹과 API 계층에만 둔다. 외부 에이전트 명령을 받는 기기 인증만 Rust 브리지가 맡는다.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let builder = tauri::Builder::default().plugin(tauri_plugin_notification::init());
@@ -9,7 +12,10 @@ pub fn run() {
   let builder = builder
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
+    .invoke_handler(tauri::generate_handler![bridge::bridge_status, bridge::bridge_register])
+    .on_window_event(bridge::hide_on_close)
     .setup(|app| {
+      bridge::setup(app)?;
       // 개발 실행(tauri dev)에서는 배포 버전 확인을 하지 않는다.
       #[cfg(not(debug_assertions))]
       {
@@ -20,8 +26,6 @@ pub fn run() {
           }
         });
       }
-      #[cfg(debug_assertions)]
-      let _ = app;
       Ok(())
     });
 

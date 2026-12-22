@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AGENT_TOOL_NAMES } from '@miceplans/contracts';
-import { handleMcpMessage, mcpTools, negotiateProtocolVersion, toolSuccess } from './mcp-protocol';
+import { handleMcpMessage, mcpTools, negotiateProtocolVersion, toolSuccess, type ToolServer } from './mcp-protocol';
 
-const noTool = vi.fn(async () => toolSuccess({}));
+const server = (call = vi.fn(async () => toolSuccess({})) as ToolServer['call']): ToolServer => ({ tools: mcpTools, call });
+const noTool = server();
 
 describe('MCP 프로토콜 (상태 없음, JSON 응답)', () => {
   it('initialize는 요청 버전을 지원하면 그대로, 모르면 최신으로 답하고 도구 기능만 알린다', async () => {
@@ -29,14 +30,15 @@ describe('MCP 프로토콜 (상태 없음, JSON 응답)', () => {
 
   it('tools/call은 아는 도구만 실행하고, 모르는 도구·메서드·형식은 JSON-RPC 오류다', async () => {
     const call = vi.fn(async () => toolSuccess({ events: [] }));
-    const res = await handleMcpMessage({ jsonrpc: '2.0', id: 'a', method: 'tools/call', params: { name: 'query_events', arguments: { year: 2026 } } }, call);
+    const srv = server(call);
+    const res = await handleMcpMessage({ jsonrpc: '2.0', id: 'a', method: 'tools/call', params: { name: 'query_events', arguments: { year: 2026 } } }, srv);
     expect(call).toHaveBeenCalledWith('query_events', { year: 2026 });
     expect(res).toMatchObject({ id: 'a', result: { isError: false, structuredContent: { events: [] } } });
 
-    expect(await handleMcpMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'delete_event', arguments: {} } }, call)).toMatchObject({ error: { code: -32602 } });
-    expect(await handleMcpMessage({ jsonrpc: '2.0', id: 4, method: 'resources/list' }, call)).toMatchObject({ error: { code: -32601 } });
-    expect(await handleMcpMessage([{ jsonrpc: '2.0', id: 5, method: 'ping' }], call)).toMatchObject({ id: null, error: { code: -32600 } });
-    expect(await handleMcpMessage({ id: 6, method: 'ping' }, call)).toMatchObject({ error: { code: -32600 } });
-    expect(await handleMcpMessage({ jsonrpc: '2.0', id: 7, method: 'ping' }, call)).toEqual({ jsonrpc: '2.0', id: 7, result: {} });
+    expect(await handleMcpMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'delete_event', arguments: {} } }, srv)).toMatchObject({ error: { code: -32602 } });
+    expect(await handleMcpMessage({ jsonrpc: '2.0', id: 4, method: 'resources/list' }, srv)).toMatchObject({ error: { code: -32601 } });
+    expect(await handleMcpMessage([{ jsonrpc: '2.0', id: 5, method: 'ping' }], srv)).toMatchObject({ id: null, error: { code: -32600 } });
+    expect(await handleMcpMessage({ id: 6, method: 'ping' }, srv)).toMatchObject({ error: { code: -32600 } });
+    expect(await handleMcpMessage({ jsonrpc: '2.0', id: 7, method: 'ping' }, srv)).toEqual({ jsonrpc: '2.0', id: 7, result: {} });
   });
 });

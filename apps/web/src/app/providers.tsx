@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SidebarRecentProvider, SidebarUserProvider, type SidebarUser } from '@miceplans/ui/sidebar';
 import { ApiError, getToken } from '../lib/api';
 import { useEventsList, useGetMe } from '../lib/api/generated/endpoints';
+import { DesktopBridge } from './desktop-bridge';
 import { DesktopNotifications } from './desktop-notifications';
 import { PwaInstallProvider } from './pwa-install';
 import { RealtimeProvider } from './realtime-provider';
@@ -67,6 +68,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={client}>
       <RealtimeProvider>
         <DesktopNotifications />
+        <DesktopBridge />
         <PwaInstallProvider>
           <SidebarUser>
             <SidebarRecentEvents>{children}</SidebarRecentEvents>

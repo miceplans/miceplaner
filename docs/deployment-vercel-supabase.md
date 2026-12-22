@@ -82,6 +82,8 @@ SELECT name FROM schema_migrations ORDER BY name;
 curl https://miceplaner.miceplans.com/.well-known/oauth-protected-resource/mcp
 ```
 
+데스크톱 브리지는 추가 설정이 없다. 표는 `0046_bridge.sql`이 만들고, 기기는 데스크톱 앱이 로그인 뒤 스스로 등록한다. 브리지가 들어간 데스크톱 앱 버전을 배포해야 기기가 명령을 받는다([데스크톱 브리지](muse-bridge.md)).
+
 ## Drizzle migration 자동 배포
 
 스키마 변경은 `drizzle-kit push`로 운영 DB에 직접 동기화하지 않는다. RLS 정책·권한 함수·감사 트리거가 포함되어 있어, 검토 가능한 SQL migration만 자동 적용한다. Drizzle Kit은 custom migration 생성에 사용한다.
