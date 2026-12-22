@@ -15,6 +15,10 @@ export const signSession = (user: { id: string; role: string }, options: { remem
     .setExpirationTime(options.remember ? SESSION_TTL.remember : SESSION_TTL.default)
     .sign(secret());
 
+/** 에이전트 도구가 사용자 권한으로 앱 API를 부를 때만 서버 안에서 쓰는 짧은 세션. 응답·로그로 내보내지 않는다. */
+export const signAgentSession = (user: { id: string; role: string }) =>
+  new SignJWT({ role: user.role }).setProtectedHeader({ alg: 'HS256' }).setSubject(user.id).setIssuedAt().setExpirationTime('5m').sign(secret());
+
 export const verifySession = async (token: string) => {
   const { payload } = await jwtVerify(token, secret());
   return payload;

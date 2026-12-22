@@ -88,3 +88,19 @@ export async function listenDesktopNotificationClicks(onClick: () => void): Prom
   });
   return () => void listener.unregister();
 }
+
+/**
+ * 데스크톱 브리지: 이 앱이 아직 내 기기로 등록되지 않았으면 등록하고, 기기 토큰을 Rust로 넘겨 OS 키체인에 둔다.
+ * 토큰은 화면에 남기지 않고 바로 넘긴다. 등록된 앱은 외부 에이전트가 맡긴 명령(허용 목록)을 가져가 실행한다.
+ * 이미 등록돼 있거나 데스크톱 앱이 아니면 아무것도 하지 않는다.
+ */
+export async function ensureBridgeDevice(register: (name: string) => Promise<{ id: string; token: string }>): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await import('@tauri-apps/api/core');
+  const status = await invoke<{ supported: boolean; device_id: string | null }>('bridge_status');
+  // 개발 빌드(http API)는 브리지를 쓰지 않는다. 등록만 하고 쓰지 않는 기기가 쌓이지 않게 건너뛴다.
+  if (!status.supported || status.device_id) return;
+  const os = /Windows/i.test(navigator.userAgent) ? 'Windows' : /Mac/i.test(navigator.userAgent) ? 'macOS' : 'Linux';
+  const device = await register(`${os} 데스크톱 앱`);
+  await invoke('bridge_register', { deviceId: device.id, token: device.token });
+}

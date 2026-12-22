@@ -10,7 +10,7 @@ MICEPLANNER는 행사 운영 데이터와 사내 지식을 다루며, 내부 직
 
 ## 결정
 
-웹을 먼저 배포하고 Tauri는 필요할 때 같은 코드를 감싸는 선택적 셸로 도입한다. 핵심 백엔드는 Next.js 서버 기능이 아닌 NestJS API로 제공한다. AI는 읽기와 제안까지만 수행하고 모든 변경은 사람이 승인한다.
+웹을 먼저 배포하고 Tauri는 필요할 때 같은 코드를 감싸는 선택적 셸로 도입한다. 핵심 백엔드는 Next.js 서버 기능이 아닌 NestJS API로 제공한다. 웹 AI는 읽기와 제안까지만 수행하고 모든 변경은 사람이 승인한다. 사용자가 직접 연결한 외부 에이전트는 그 사용자 권한으로 앱 API를 바로 실행한다(2026-12-22).
 
 ### 기술 구성
 
@@ -103,8 +103,7 @@ TEI(BGE-M3)는 `infra/`의 전용 EC2(`EmbedHost`, 기본 `t4g.medium`, Amazon L
 - Tauri 도입 시 capabilities·permissions를 최소 권한으로 선언하고, 허용한 Tauri command만 노출한다. 원격 URL 로드는 허용 목록으로 제한하고 CSP를 적용한다. 토큰 등 로컬 비밀은 OS keychain에 저장하며 DB·LLM·S3 자격 증명은 두지 않는다. Rust 코드는 셸 기능(트레이, 알림, 파일 드롭, 딥링크, 자동 업데이트)으로 제한하고 업무 규칙은 두지 않는다.
 - `apps/desktop`은 7단계 Tauri 2 셸이다. `apps/web`의 정적 export(`out`)만 WebView로 제공하며 Rust command·파일 시스템·셸·업데이터 권한은 WebView에 노출하지 않는다. 개발 CSP는 로컬 API(`localhost:3200`)만 `connect-src`로 허용한다. 배포 빌드(`pnpm build:desktop`)는 `NEXT_PUBLIC_API_URL`(필수, HTTPS)과 `NEXT_PUBLIC_COLLAB_URL`(선택, WSS)의 origin만 허용하는 CSP를 생성하며, 이 변수가 없으면 빌드를 실패시킨다. API의 `WEB_ORIGIN`에는 `tauri://localhost,http://tauri.localhost`를 포함한다.
 - Windows 설치본은 macOS에서 교차 빌드하지 않고 GitHub Actions Windows 러너에서 생성한다. `.github/workflows/desktop-windows.yml`은 수동 실행 또는 릴리스 워크플로 호출에 따라 x64·ARM64·x86(32비트)의 MSI와 NSIS 설치 파일을 workflow artifact로 제공한다. `desktop-macos.yml`은 Apple Silicon만 빌드한다. 실행 전 저장소 Variables에 `DESKTOP_API_URL`(필수)과 `DESKTOP_COLLAB_URL`(선택)을 설정한다.
-- Muse 키는 운영 관리자가 CLI에서 사용자별로 발급한다(2026-12-16). 32바이트 난수로 만들고 원문은 한 번만 전달한다. API는 서버 환경의 해시 목록에서 발급 시각과 최대 90일 유효 기간을 검증한다. 자동 연장과 별도 웹 발급 화면은 두지 않는다. 키를 교체하거나 개별 폐기할 때는 설정 변경 후 API를 재배포한다. 사용자 비식별화는 유지한다.
-- [Muse 브리지](../muse-bridge.md)(2026-12-15)는 기존 NestJS 함수와 PostgreSQL RLS를 재사용한다. 서버에는 상시 폴러를 두지 않고 기기의 요청당 최대 30초만 대기한다. DB 연결은 조회할 때만 빌린다. 별도 Redis·중계 서버의 고정비와 운영 부담을 피하는 대신 기기당 유휴 상태에서 분당 약 2회 함수 호출과 20회 큐 조회 비용이 든다. Rust가 HTTPS 아웃바운드 통신과 키체인, 트레이를 맡고 웹뷰에는 브리지 명령이나 토큰을 제공하지 않는다. 웹 세션과 MCP·기기 인증을 분리한다. 브리지 트랜잭션은 withContext에서 인증 주체와 기기 ID도 설정하며, 두 값이 없는 트랜잭션은 RLS로 브리지 표 접근을 차단한다.
+- [데스크톱 브리지](../muse-bridge.md)(2026-12-15, 2026-12-22 개편)는 기존 NestJS 함수와 PostgreSQL RLS를 재사용한다. 서버는 기다리지 않고 바로 답하며, 앱이 평소 15초, 명령 처리 뒤 1분 동안 2초 간격으로 짧게 확인한다. 30초 롱폴링은 기기마다 함수 하나를 하루 종일 붙잡아 메모리 시간 비용이 커서 버렸다. 유휴 기기당 분당 4회 짧은 함수 호출과 조회가 든다. Rust가 HTTPS 아웃바운드 통신과 키체인, 트레이를 맡는다. 기기 토큰은 웹뷰가 등록 응답으로 받아 곧바로 Rust에 넘기며 화면·저장소에 남기지 않는다(웹뷰는 이미 더 넓은 웹 세션을 갖고 있어 위험이 늘지 않는다). 웹 세션, MCP 연결 토큰, 기기 토큰은 경로별로 분리한다. 기기 요청은 withContext가 `app.bridge_device`를 설정하며, 명령 가져가기·결과 기록·접속 시각 갱신은 RLS와 트리거로 그 기기에만 허용한다.
 - 데스크톱 자동 업데이트는 `tauri-plugin-updater`를 Rust에서만 사용한다. 배포 빌드 앱은 시작 시 GitHub의 latest Release에 있는 `latest.json`을 확인하고, 새 버전이 있으면 네이티브 대화상자로 묻고 동의한 경우에만 설치 후 재시작한다. 업데이트 파일은 Tauri 업데이터 키(minisign)로 서명하고 공개키는 `tauri.conf.json`에 둔다. 개인키는 저장소 Secrets `TAURI_SIGNING_PRIVATE_KEY`와 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`에만 둔다. 키를 잃으면 이미 설치된 앱에 업데이트를 보낼 수 없으므로 별도로 백업한다. 업데이트 파일은 public 저장소의 GitHub Releases로 배포해 별도 서버 비용을 두지 않는다. `desktop-v<버전>` 태그를 push하면 `.github/workflows/desktop-release.yml`이 태그와 `tauri.conf.json` 버전이 같은지 확인하고, 두 OS를 빌드해 Release와 `latest.json`을 만든다. Release에는 사람이 받을 설치 파일(macOS Apple Silicon `.dmg`, Windows x64·ARM64·x86(32비트) NSIS `-setup.exe`)과 업데이터용 파일(`latest.json`, `updater-*`)만 올린다. 서명(`.sig`)은 `latest.json`에 포함하므로 따로 올리지 않고, Windows MSI와 Intel Mac은 배포하지 않는다. 당분간 Apple Developer 서명·공증과 Windows 코드 서명은 하지 않으므로 처음 설치할 때 OS 경고가 뜰 수 있다. 단, macOS 앱 번들은 ad-hoc 서명(`signingIdentity: "-"`)한다. 번들 서명이 없으면 내려받은 앱이 "손상됨"으로 차단되어 열 수 없기 때문이다. 사용자가 늘거나 경고가 문제가 되면 Apple Developer 서명·공증을 다시 검토한다.
 
 ### 검색과 AI
@@ -162,6 +161,7 @@ packages/
 | 제안만 하는 AI | 행사 운영의 잘못된 자동 변경 비용을 제한 | 자동 실행 AI |
 | 외부 에이전트용 MCP를 API 안의 상태 없는 `POST /mcp`로 직접 구현 (2026-12-14) | 기존 서버리스 API 함수에 붙어 월 고정비가 없고, 세션 저장소·SSE 연결 없이 요청 한 번으로 끝난다. 도구만 제공하므로 처리할 메서드가 4개뿐이라 SDK 없이 Zod 계약으로 충분하며 함수 번들·콜드 스타트가 늘지 않는다. 도구 구현·RLS·비식별화를 웹 AI 질의와 공유한다 | 별도 상시 MCP 서버, `@modelcontextprotocol/sdk`(express·hono 등 의존성 포함), 세션형 Streamable HTTP |
 | 외부 에이전트 인증을 API 안의 OAuth(동적 등록 + PKCE, 불투명 토큰)로 직접 구현 (2026-12-21) | 주소만 붙여 넣고 로그인하면 연결돼 관리자가 키를 나눠 줄 필요가 없다. 기존 API 함수와 PostgreSQL만 써서 월 고정비가 없고, 토큰을 매번 DB에서 확인해 끊으면 바로 막힌다. 요청마다 짧은 조회가 한 번 늘어난다 | 관리자 CLI 키(사람마다 발급·재배포 필요), 외부 인증 서비스(월 비용·사용자 이중 관리), JWT 접근 토큰(즉시 폐기 불가) |
+| 외부 에이전트에 앱 API 전체를 바로 실행하는 도구로 제공 (2026-12-22, 사용자 결정) | 사람이 할 수 있는 일을 모두 맡기려면 제안·승인으로는 손이 한 번 더 간다. 도구를 openapi.json에서 만들고 같은 API를 사용자 권한으로 다시 불러, 권한·RLS·version 충돌·감사 로그를 새로 만들지 않고 그대로 쓴다. 대신 프롬프트 주입 등으로 에이전트가 잘못 실행한 변경은 사람이 직접 되돌려야 하며, 호출 기록(`ai_calls`)으로 추적한다 | 모든 변경을 제안·승인으로 유지, 되돌리기 어려운 작업만 승인, 도구를 손으로 하나씩 작성 |
 | AWS S3 | 상시 프로세스(worker 등)를 이미 AWS EC2에서 운영하므로 같은 계정·CDK 스택에서 권한(인스턴스 역할·버킷 정책)을 관리하고, 월 고정비 없이 사용량(저장 GB·요청·전송)만 과금된다. 4MB 이하 원본은 gzip으로 저장해 용량·전송 비용이 작고, 4MB 초과는 청크 업로드로 사용량 과금만 쓴다 | Supabase Storage(별도 S3 접근 키 관리, Pro 플랜 의존), Cloudflare R2(전송 비용이 커지면 재검토) |
 | 행사 없는 할 일을 별도 표 `general_tasks`로 저장 (2026-12-17) | `event_items`는 `event_id` 필수를 전제로 RLS(`can_edit_event`)·계층·version·하위 삭제가 짜여 있어, 비워 두면 모든 정책에 예외가 생긴다. 별도 표는 만든 사람·담당자 기준의 짧은 정책으로 끝나고, 웹이 두 목록을 합쳐 보여 준다 | `event_items.event_id`를 null 허용, 숨은 가상 행사에 저장 |
 | 휴무계 반려를 승인 큐 없이 상태값과 SECURITY DEFINER 함수로 처리 (2026-12-17) | 기본이 승인이라 대기 상태·예약 작업이 필요 없다. 반려는 여러 날짜 행·알림·감사 로그를 한 번에 바꾸므로 `reject_leave_request` 안에서 역할을 검사하고, 일반 UPDATE로는 상태를 바꿀 수 없게 트리거로 막는다. 앱 역할에 `BYPASSRLS`를 주지 않는다 | 신청 시 대기 상태로 두고 건별 승인, 별도 결재 서비스 |

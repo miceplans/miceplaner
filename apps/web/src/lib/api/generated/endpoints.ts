@@ -30,6 +30,7 @@ import type {
   AiListParams,
   AssignItemBody,
   AuthSessionDto,
+  BridgeDevicesDto,
   ChangeEventMemberRoleBody,
   ChangePasswordBody,
   ChatBody,
@@ -93,6 +94,8 @@ import type {
   ProposalDto,
   PublicEventDto,
   RegisterBody,
+  RegisterBridgeDeviceBody,
+  RegisteredBridgeDeviceDto,
   RequestLeaveBody,
   RescheduleItemBody,
   SaveCompanyLinkBody,
@@ -7324,6 +7327,265 @@ export const useMcpConnectionsRemove = <TError = unknown,
         TContext
       > => {
       return useMutation(getMcpConnectionsRemoveMutationOptions(options), queryClient);
+    }
+
+export const getBridgeDevicesListUrl = () => {
+
+
+
+
+  return `/bridge/devices`
+}
+
+/**
+ * @summary 내 데스크톱 기기 목록 (브리지)
+ */
+export const bridgeDevicesList = async ( options?: Parameters<typeof http>[1]): Promise<BridgeDevicesDto> => {
+
+  return http<BridgeDevicesDto>(getBridgeDevicesListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getBridgeDevicesListQueryKey = () => {
+    return [
+    `/bridge/devices`
+    ] as const;
+    }
+
+
+export const getBridgeDevicesListQueryOptions = <TData = Awaited<ReturnType<typeof bridgeDevicesList>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBridgeDevicesListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof bridgeDevicesList>>> = ({ signal }) => bridgeDevicesList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BridgeDevicesListQueryResult = NonNullable<Awaited<ReturnType<typeof bridgeDevicesList>>>
+export type BridgeDevicesListQueryError = unknown
+
+
+/** @summary 내 데스크톱 기기 목록 (브리지) */
+export function useBridgeDevicesList<TData = Awaited<ReturnType<typeof bridgeDevicesList>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof bridgeDevicesList>>,
+          TError,
+          Awaited<ReturnType<typeof bridgeDevicesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내 데스크톱 기기 목록 (브리지) */
+export function useBridgeDevicesList<TData = Awaited<ReturnType<typeof bridgeDevicesList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof bridgeDevicesList>>,
+          TError,
+          Awaited<ReturnType<typeof bridgeDevicesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내 데스크톱 기기 목록 (브리지) */
+export function useBridgeDevicesList<TData = Awaited<ReturnType<typeof bridgeDevicesList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내 데스크톱 기기 목록 (브리지) */
+export function useBridgeDevicesList<TData = Awaited<ReturnType<typeof bridgeDevicesList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBridgeDevicesListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRegisterBridgeDeviceUrl = () => {
+
+
+
+
+  return `/bridge/devices`
+}
+
+/**
+ * @summary 이 데스크톱 앱을 내 기기로 등록 (기기 토큰은 응답으로 한 번만 준다, 감사 로그)
+ */
+export const registerBridgeDevice = async (registerBridgeDeviceBody: RegisterBridgeDeviceBody, options?: Parameters<typeof http>[1]): Promise<RegisteredBridgeDeviceDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<RegisteredBridgeDeviceDto>(getRegisterBridgeDeviceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(registerBridgeDeviceBody)
+  }
+);}
+
+
+
+
+
+export const getRegisterBridgeDeviceMutationKey = () => ['registerBridgeDevice'] as const;
+
+export const getRegisterBridgeDeviceMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerBridgeDevice>>, TError,RegisterBridgeDeviceMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerBridgeDevice>>, TError,RegisterBridgeDeviceMutationVariables, TContext> => {
+
+const mutationKey = getRegisterBridgeDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerBridgeDevice>>, RegisterBridgeDeviceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerBridgeDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterBridgeDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof registerBridgeDevice>>>
+    export type RegisterBridgeDeviceMutationBody = RegisterBridgeDeviceBody
+    export type RegisterBridgeDeviceMutationError = unknown
+    export type RegisterBridgeDeviceMutationVariables = {data: RegisterBridgeDeviceBody}
+
+    /** @summary 이 데스크톱 앱을 내 기기로 등록 (기기 토큰은 응답으로 한 번만 준다, 감사 로그) */
+export const useRegisterBridgeDevice = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerBridgeDevice>>, TError,RegisterBridgeDeviceMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registerBridgeDevice>>,
+        TError,
+        RegisterBridgeDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterBridgeDeviceMutationOptions(options), queryClient);
+    }
+
+export const getBridgeDevicesRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/bridge/devices/${id}`
+}
+
+/**
+ * @summary 내 데스크톱 기기 끊기 (즉시 적용, 감사 로그)
+ */
+export const bridgeDevicesRemove = async (id: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getBridgeDevicesRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getBridgeDevicesRemoveMutationKey = () => ['bridgeDevicesRemove'] as const;
+
+export const getBridgeDevicesRemoveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bridgeDevicesRemove>>, TError,BridgeDevicesRemoveMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof bridgeDevicesRemove>>, TError,BridgeDevicesRemoveMutationVariables, TContext> => {
+
+const mutationKey = getBridgeDevicesRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bridgeDevicesRemove>>, BridgeDevicesRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  bridgeDevicesRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BridgeDevicesRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof bridgeDevicesRemove>>>
+
+    export type BridgeDevicesRemoveMutationError = unknown
+    export type BridgeDevicesRemoveMutationVariables = {id: string}
+
+    /** @summary 내 데스크톱 기기 끊기 (즉시 적용, 감사 로그) */
+export const useBridgeDevicesRemove = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bridgeDevicesRemove>>, TError,BridgeDevicesRemoveMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bridgeDevicesRemove>>,
+        TError,
+        BridgeDevicesRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBridgeDevicesRemoveMutationOptions(options), queryClient);
     }
 
 export const getDirectoryUsersUrl = () => {

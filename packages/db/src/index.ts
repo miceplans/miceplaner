@@ -19,3 +19,4 @@ export * from './partner-repository';
 export * from './general-task-repository';
 export * from './company-link-repository';
 export * from './oauth-repository';
+export * from './bridge-repository';

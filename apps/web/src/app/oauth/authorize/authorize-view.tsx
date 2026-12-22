@@ -49,9 +49,10 @@ export function AuthorizeView() {
               </div>
             </dl>
             <ul className="m-0 flex list-disc flex-col gap-[6px] pl-[18px] text-sm text-fg-secondary">
-              <li>내가 볼 수 있는 행사, 할 일, 위키를 조회합니다.</li>
-              <li>변경은 제안만 하고, PM·AM이 승인해야 반영됩니다.</li>
-              <li>사람 이름과 예산은 가려서 보냅니다.</li>
+              <li className="font-semibold text-fg">내가 앱에서 할 수 있는 일을 내 권한으로 바로 실행합니다. 일정·할 일 추가, 수정, 삭제도 포함됩니다.</li>
+              <li>내 데스크톱 앱에 명령(앱 상태 확인)을 맡길 수 있습니다.</li>
+              <li>사람 이름, 예산 등 내가 볼 수 있는 정보를 에이전트 회사로 보냅니다.</li>
+              <li>에이전트가 실행한 작업은 모두 기록에 남습니다.</li>
               <li>{MCP_CONNECTION_DAYS}일 동안 유지되며, 내 프로필에서 언제든 끊을 수 있습니다.</li>
             </ul>
             <p className="m-0 text-sm text-fg-tertiary">직접 시작한 연결이 아니거나 연결할 곳이 낯설면 거절하세요.</p>
