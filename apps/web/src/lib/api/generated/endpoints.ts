@@ -30,6 +30,7 @@ import type {
   AiListParams,
   AssignItemBody,
   AuthSessionDto,
+  BridgeDevicesDto,
   ChangeEventMemberRoleBody,
   ChangePasswordBody,
   ChatBody,
@@ -58,6 +59,7 @@ import type {
   FileDto,
   FileUploadPartResult,
   GeneralTaskDto,
+  GetOauthRequestParams,
   ImportExcelUploadBody,
   ImportJobDto,
   KnowledgeSearchParams,
@@ -72,11 +74,15 @@ import type {
   LoginBody,
   MarkNotificationsReadBody,
   MarkPortalNotificationsReadBody,
+  McpConnectionsDto,
   MoveFileBody,
   NoticeDto,
   NotificationDto,
   NotificationsListParams,
   NotificationsMarkRead200,
+  OauthDecisionBody,
+  OauthDecisionDto,
+  OauthRequestDto,
   ParseImportBody,
   PartnerDto,
   PartnerFieldDto,
@@ -88,6 +94,8 @@ import type {
   ProposalDto,
   PublicEventDto,
   RegisterBody,
+  RegisterBridgeDeviceBody,
+  RegisteredBridgeDeviceDto,
   RequestLeaveBody,
   RescheduleItemBody,
   SaveCompanyLinkBody,
@@ -6952,6 +6960,632 @@ export const useRejectProposal = <TError = unknown,
         TContext
       > => {
       return useMutation(getRejectProposalMutationOptions(options), queryClient);
+    }
+
+export const getGetOauthRequestUrl = (params: GetOauthRequestParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/oauth/request?${stringifiedParams}` : `/oauth/request`
+}
+
+/**
+ * @summary 에이전트 연결 요청 확인 (허용 화면)
+ */
+export const getOauthRequest = async (params: GetOauthRequestParams, options?: Parameters<typeof http>[1]): Promise<OauthRequestDto> => {
+
+  return http<OauthRequestDto>(getGetOauthRequestUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOauthRequestQueryKey = (params?: GetOauthRequestParams,) => {
+    return [
+    `/oauth/request`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetOauthRequestQueryOptions = <TData = Awaited<ReturnType<typeof getOauthRequest>>, TError = unknown>(params: GetOauthRequestParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOauthRequest>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOauthRequestQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOauthRequest>>> = ({ signal }) => getOauthRequest(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOauthRequest>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOauthRequestQueryResult = NonNullable<Awaited<ReturnType<typeof getOauthRequest>>>
+export type GetOauthRequestQueryError = unknown
+
+
+/** @summary 에이전트 연결 요청 확인 (허용 화면) */
+export function useGetOauthRequest<TData = Awaited<ReturnType<typeof getOauthRequest>>, TError = unknown>(
+ params: GetOauthRequestParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOauthRequest>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOauthRequest>>,
+          TError,
+          Awaited<ReturnType<typeof getOauthRequest>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 에이전트 연결 요청 확인 (허용 화면) */
+export function useGetOauthRequest<TData = Awaited<ReturnType<typeof getOauthRequest>>, TError = unknown>(
+ params: GetOauthRequestParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOauthRequest>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOauthRequest>>,
+          TError,
+          Awaited<ReturnType<typeof getOauthRequest>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 에이전트 연결 요청 확인 (허용 화면) */
+export function useGetOauthRequest<TData = Awaited<ReturnType<typeof getOauthRequest>>, TError = unknown>(
+ params: GetOauthRequestParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOauthRequest>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 에이전트 연결 요청 확인 (허용 화면) */
+export function useGetOauthRequest<TData = Awaited<ReturnType<typeof getOauthRequest>>, TError = unknown>(
+ params: GetOauthRequestParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOauthRequest>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOauthRequestQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDecideOauthRequestUrl = () => {
+
+
+
+
+  return `/oauth/decision`
+}
+
+/**
+ * @summary 에이전트 연결 허용 또는 거절
+ */
+export const decideOauthRequest = async (oauthDecisionBody: OauthDecisionBody, options?: Parameters<typeof http>[1]): Promise<OauthDecisionDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<OauthDecisionDto>(getDecideOauthRequestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(oauthDecisionBody)
+  }
+);}
+
+
+
+
+
+export const getDecideOauthRequestMutationKey = () => ['decideOauthRequest'] as const;
+
+export const getDecideOauthRequestMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideOauthRequest>>, TError,DecideOauthRequestMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideOauthRequest>>, TError,DecideOauthRequestMutationVariables, TContext> => {
+
+const mutationKey = getDecideOauthRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideOauthRequest>>, DecideOauthRequestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  decideOauthRequest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideOauthRequestMutationResult = NonNullable<Awaited<ReturnType<typeof decideOauthRequest>>>
+    export type DecideOauthRequestMutationBody = OauthDecisionBody
+    export type DecideOauthRequestMutationError = unknown
+    export type DecideOauthRequestMutationVariables = {data: OauthDecisionBody}
+
+    /** @summary 에이전트 연결 허용 또는 거절 */
+export const useDecideOauthRequest = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideOauthRequest>>, TError,DecideOauthRequestMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideOauthRequest>>,
+        TError,
+        DecideOauthRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideOauthRequestMutationOptions(options), queryClient);
+    }
+
+export const getMcpConnectionsListUrl = () => {
+
+
+
+
+  return `/mcp-connections`
+}
+
+/**
+ * @summary 내 AI 에이전트 연결 목록과 연결 주소
+ */
+export const mcpConnectionsList = async ( options?: Parameters<typeof http>[1]): Promise<McpConnectionsDto> => {
+
+  return http<McpConnectionsDto>(getMcpConnectionsListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getMcpConnectionsListQueryKey = () => {
+    return [
+    `/mcp-connections`
+    ] as const;
+    }
+
+
+export const getMcpConnectionsListQueryOptions = <TData = Awaited<ReturnType<typeof mcpConnectionsList>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mcpConnectionsList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMcpConnectionsListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof mcpConnectionsList>>> = ({ signal }) => mcpConnectionsList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof mcpConnectionsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type McpConnectionsListQueryResult = NonNullable<Awaited<ReturnType<typeof mcpConnectionsList>>>
+export type McpConnectionsListQueryError = unknown
+
+
+/** @summary 내 AI 에이전트 연결 목록과 연결 주소 */
+export function useMcpConnectionsList<TData = Awaited<ReturnType<typeof mcpConnectionsList>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof mcpConnectionsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mcpConnectionsList>>,
+          TError,
+          Awaited<ReturnType<typeof mcpConnectionsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내 AI 에이전트 연결 목록과 연결 주소 */
+export function useMcpConnectionsList<TData = Awaited<ReturnType<typeof mcpConnectionsList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mcpConnectionsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mcpConnectionsList>>,
+          TError,
+          Awaited<ReturnType<typeof mcpConnectionsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내 AI 에이전트 연결 목록과 연결 주소 */
+export function useMcpConnectionsList<TData = Awaited<ReturnType<typeof mcpConnectionsList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mcpConnectionsList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내 AI 에이전트 연결 목록과 연결 주소 */
+export function useMcpConnectionsList<TData = Awaited<ReturnType<typeof mcpConnectionsList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mcpConnectionsList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMcpConnectionsListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMcpConnectionsRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/mcp-connections/${id}`
+}
+
+/**
+ * @summary 내 AI 에이전트 연결 끊기 (즉시 적용, 감사 로그)
+ */
+export const mcpConnectionsRemove = async (id: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getMcpConnectionsRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getMcpConnectionsRemoveMutationKey = () => ['mcpConnectionsRemove'] as const;
+
+export const getMcpConnectionsRemoveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mcpConnectionsRemove>>, TError,McpConnectionsRemoveMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof mcpConnectionsRemove>>, TError,McpConnectionsRemoveMutationVariables, TContext> => {
+
+const mutationKey = getMcpConnectionsRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mcpConnectionsRemove>>, McpConnectionsRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  mcpConnectionsRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type McpConnectionsRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof mcpConnectionsRemove>>>
+
+    export type McpConnectionsRemoveMutationError = unknown
+    export type McpConnectionsRemoveMutationVariables = {id: string}
+
+    /** @summary 내 AI 에이전트 연결 끊기 (즉시 적용, 감사 로그) */
+export const useMcpConnectionsRemove = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mcpConnectionsRemove>>, TError,McpConnectionsRemoveMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mcpConnectionsRemove>>,
+        TError,
+        McpConnectionsRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMcpConnectionsRemoveMutationOptions(options), queryClient);
+    }
+
+export const getBridgeDevicesListUrl = () => {
+
+
+
+
+  return `/bridge/devices`
+}
+
+/**
+ * @summary 내 데스크톱 기기 목록 (브리지)
+ */
+export const bridgeDevicesList = async ( options?: Parameters<typeof http>[1]): Promise<BridgeDevicesDto> => {
+
+  return http<BridgeDevicesDto>(getBridgeDevicesListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getBridgeDevicesListQueryKey = () => {
+    return [
+    `/bridge/devices`
+    ] as const;
+    }
+
+
+export const getBridgeDevicesListQueryOptions = <TData = Awaited<ReturnType<typeof bridgeDevicesList>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBridgeDevicesListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof bridgeDevicesList>>> = ({ signal }) => bridgeDevicesList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BridgeDevicesListQueryResult = NonNullable<Awaited<ReturnType<typeof bridgeDevicesList>>>
+export type BridgeDevicesListQueryError = unknown
+
+
+/** @summary 내 데스크톱 기기 목록 (브리지) */
+export function useBridgeDevicesList<TData = Awaited<ReturnType<typeof bridgeDevicesList>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof bridgeDevicesList>>,
+          TError,
+          Awaited<ReturnType<typeof bridgeDevicesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내 데스크톱 기기 목록 (브리지) */
+export function useBridgeDevicesList<TData = Awaited<ReturnType<typeof bridgeDevicesList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof bridgeDevicesList>>,
+          TError,
+          Awaited<ReturnType<typeof bridgeDevicesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내 데스크톱 기기 목록 (브리지) */
+export function useBridgeDevicesList<TData = Awaited<ReturnType<typeof bridgeDevicesList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내 데스크톱 기기 목록 (브리지) */
+export function useBridgeDevicesList<TData = Awaited<ReturnType<typeof bridgeDevicesList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof bridgeDevicesList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBridgeDevicesListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRegisterBridgeDeviceUrl = () => {
+
+
+
+
+  return `/bridge/devices`
+}
+
+/**
+ * @summary 이 데스크톱 앱을 내 기기로 등록 (기기 토큰은 응답으로 한 번만 준다, 감사 로그)
+ */
+export const registerBridgeDevice = async (registerBridgeDeviceBody: RegisterBridgeDeviceBody, options?: Parameters<typeof http>[1]): Promise<RegisteredBridgeDeviceDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return http<RegisteredBridgeDeviceDto>(getRegisterBridgeDeviceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(registerBridgeDeviceBody)
+  }
+);}
+
+
+
+
+
+export const getRegisterBridgeDeviceMutationKey = () => ['registerBridgeDevice'] as const;
+
+export const getRegisterBridgeDeviceMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerBridgeDevice>>, TError,RegisterBridgeDeviceMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerBridgeDevice>>, TError,RegisterBridgeDeviceMutationVariables, TContext> => {
+
+const mutationKey = getRegisterBridgeDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerBridgeDevice>>, RegisterBridgeDeviceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerBridgeDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterBridgeDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof registerBridgeDevice>>>
+    export type RegisterBridgeDeviceMutationBody = RegisterBridgeDeviceBody
+    export type RegisterBridgeDeviceMutationError = unknown
+    export type RegisterBridgeDeviceMutationVariables = {data: RegisterBridgeDeviceBody}
+
+    /** @summary 이 데스크톱 앱을 내 기기로 등록 (기기 토큰은 응답으로 한 번만 준다, 감사 로그) */
+export const useRegisterBridgeDevice = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerBridgeDevice>>, TError,RegisterBridgeDeviceMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registerBridgeDevice>>,
+        TError,
+        RegisterBridgeDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterBridgeDeviceMutationOptions(options), queryClient);
+    }
+
+export const getBridgeDevicesRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/bridge/devices/${id}`
+}
+
+/**
+ * @summary 내 데스크톱 기기 끊기 (즉시 적용, 감사 로그)
+ */
+export const bridgeDevicesRemove = async (id: string, options?: Parameters<typeof http>[1]): Promise<void> => {
+
+  return http<void>(getBridgeDevicesRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getBridgeDevicesRemoveMutationKey = () => ['bridgeDevicesRemove'] as const;
+
+export const getBridgeDevicesRemoveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bridgeDevicesRemove>>, TError,BridgeDevicesRemoveMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof bridgeDevicesRemove>>, TError,BridgeDevicesRemoveMutationVariables, TContext> => {
+
+const mutationKey = getBridgeDevicesRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bridgeDevicesRemove>>, BridgeDevicesRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  bridgeDevicesRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BridgeDevicesRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof bridgeDevicesRemove>>>
+
+    export type BridgeDevicesRemoveMutationError = unknown
+    export type BridgeDevicesRemoveMutationVariables = {id: string}
+
+    /** @summary 내 데스크톱 기기 끊기 (즉시 적용, 감사 로그) */
+export const useBridgeDevicesRemove = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bridgeDevicesRemove>>, TError,BridgeDevicesRemoveMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bridgeDevicesRemove>>,
+        TError,
+        BridgeDevicesRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBridgeDevicesRemoveMutationOptions(options), queryClient);
     }
 
 export const getDirectoryUsersUrl = () => {

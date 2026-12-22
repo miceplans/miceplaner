@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, Checkbox, Input, toast } from '@miceplans/ui';
 import { isDesktopShell } from '../../lib/desktop';
-import { ApiError, setToken } from '../../lib/api';
+import { afterLoginPath, ApiError, setToken } from '../../lib/api';
 import { useLogin, useRegister } from '../../lib/api/generated/endpoints';
 
 type Mode = 'login' | 'register';
@@ -31,7 +31,7 @@ export function LoginView() {
     try {
       const session = await (mode === 'login' ? login : register).mutateAsync({ data: { email: email.trim(), password, remember } });
       setToken(session.accessToken, remember);
-      window.location.assign('/');
+      window.location.assign(afterLoginPath(window.location.search));
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : '[500] 요청에 실패했습니다.');
       setBusy(false);

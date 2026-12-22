@@ -22,6 +22,21 @@ export const clearToken = (): void => {
   window.localStorage.removeItem(TOKEN_KEY);
 };
 
+/** 에이전트 연결 허용 화면. 로그인하고 나면 이 화면으로만 되돌아온다. */
+export const OAUTH_AUTHORIZE_PATH = '/oauth/authorize';
+
+/** 세션이 없을 때 갈 로그인 화면. 에이전트 연결 중이면 로그인 뒤 이어서 할 수 있게 현재 주소를 넘긴다. */
+export const loginPath = ({ pathname, search }: Pick<Location, 'pathname' | 'search'> = window.location): string => {
+  if (pathname.startsWith('/client')) return '/client/login';
+  return pathname === OAUTH_AUTHORIZE_PATH ? `/login?next=${encodeURIComponent(pathname + search)}` : '/login';
+};
+
+/** 로그인 뒤 이동할 주소. 다른 사이트로 보내는 데 쓰이지 않게 허용 화면만 받는다. */
+export const afterLoginPath = (search: string): string => {
+  const next = new URLSearchParams(search).get('next');
+  return next?.startsWith(`${OAUTH_AUTHORIZE_PATH}?`) ? next : '/';
+};
+
 const RENEW_AFTER_SECONDS = 24 * 3600;
 
 /** 토큰 본문의 발급 시각(초). 읽지 못하면 0을 돌려 갱신 대상으로 본다. */
@@ -46,7 +61,7 @@ export async function renewRememberedSession(): Promise<void> {
   if (!res) return;
   if (res.status === 401 || res.status === 403) {
     clearToken();
-    window.location.replace(window.location.pathname.startsWith('/client') ? '/client/login' : '/login');
+    window.location.replace(loginPath());
     return;
   }
   if (!res.ok) return;
@@ -89,7 +104,7 @@ async function request(path: string, init: RequestInit): Promise<Response> {
   const res = await fetch(`${apiBase}${path}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}`, ...(init.body instanceof FormData ? {} : { 'content-type': 'application/json' }) } });
   if (res.status === 401) {
     clearToken();
-    window.location.replace('/login');
+    window.location.replace(loginPath());
   }
   if (!res.ok) {
     throw apiErrorFrom(res.status, (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null);

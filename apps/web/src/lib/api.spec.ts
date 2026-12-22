@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, apiErrorFrom, isVersionConflict, parseSse } from './api';
+import { afterLoginPath, ApiError, apiErrorFrom, isVersionConflict, loginPath, parseSse } from './api';
 
 describe('parseSse', () => {
   it('완성된 블록만 이벤트로 바꾸고 나머지는 남긴다', () => {
@@ -26,5 +26,19 @@ describe('API 오류 분류', () => {
     expect(isVersionConflict(member)).toBe(false);
     expect(isVersionConflict(apiErrorFrom(409, { message: 'duplicate key value violates unique constraint "event_items_pkey"' }))).toBe(false);
     expect(isVersionConflict(new Error('x'))).toBe(false);
+  });
+});
+
+describe('에이전트 연결 중 로그인', () => {
+  it('허용 화면의 주소는 로그인 뒤 그대로 되돌아온다', () => {
+    const search = '?client_id=1&state=a%20b%26c';
+    const login = loginPath({ pathname: '/oauth/authorize', search });
+    expect(afterLoginPath(login.slice('/login'.length))).toBe(`/oauth/authorize${search}`);
+  });
+  it('다른 화면과 다른 사이트로는 되돌아가지 않는다', () => {
+    expect(loginPath({ pathname: '/links', search: '?a=1' })).toBe('/login');
+    expect(loginPath({ pathname: '/client/events', search: '' })).toBe('/client/login');
+    for (const next of ['https://evil.example/', '//evil.example', '/oauth/authorize.evil', '/links']) expect(afterLoginPath(`?next=${encodeURIComponent(next)}`)).toBe('/');
+    expect(afterLoginPath('')).toBe('/');
   });
 });

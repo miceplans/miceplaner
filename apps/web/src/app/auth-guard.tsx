@@ -2,11 +2,11 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { getToken, renewRememberedSession } from '../lib/api';
+import { getToken, OAUTH_AUTHORIZE_PATH, renewRememberedSession } from '../lib/api';
 
-/** 로그인 없이 접근할 수 있는 경로다. Client 포털은 별도 링크로 공유된다. */
+/** 로그인 없이 접근할 수 있는 경로다. Client 포털은 별도 링크로 공유된다. 에이전트 연결 허용 화면은 스스로 로그인을 확인한다. */
 export const isPublicPath = (pathname: string): boolean =>
-  pathname === '/login' || pathname === '/client' || pathname.startsWith('/client/');
+  pathname === '/login' || pathname === OAUTH_AUTHORIZE_PATH || pathname === '/client' || pathname.startsWith('/client/');
 
 /** 토큰이 없는 상태로 내부 페이지에 들어오면 로그인 페이지로 보낸다. */
 export function AuthGuard({ children }: { children: ReactNode }) {

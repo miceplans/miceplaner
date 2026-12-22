@@ -15,6 +15,8 @@ import { ItemsModule } from './items/items.module';
 import { KnowledgeModule } from './knowledge/knowledge.module';
 import { LeaveModule } from './leave/leave.module';
 import { McpModule } from './mcp/mcp.module';
+import { OauthModule } from './oauth/oauth.module';
+import { BridgeModule } from './bridge/bridge.module';
 import { NoticesModule } from './notices/notices.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PortalModule } from './portal/portal.module';
@@ -49,6 +51,8 @@ class HealthController {
     KnowledgeModule,
     AiModule,
     McpModule,
+    OauthModule,
+    BridgeModule,
     DirectoryModule,
     ImportModule,
     ScheduleNotesModule,

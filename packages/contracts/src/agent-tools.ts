@@ -4,7 +4,7 @@ import { isoDate, uuid } from './common';
 import { searchHitDto } from './knowledge';
 
 /**
- * AI 에이전트 도구의 입출력 계약 (명세 F-11). 쓰기 도구는 없다: `propose_*`는 제안만 저장하고,
+ * 웹 AI와 외부 에이전트가 함께 쓰는 도구의 입출력 계약 (명세 F-11). 쓰기 도구는 없다: `propose_*`는 제안만 저장하고,
  * 변경은 사람이 승인한 뒤 서버 API가 실행한다. 도구를 추가하면 packages/ai의 평가 케이스도 함께 추가한다.
  */
 

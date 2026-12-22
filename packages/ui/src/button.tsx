@@ -8,6 +8,7 @@ export function Button({
   onClick,
   disabled = false,
   className = '',
+  'aria-label': ariaLabel,
   children,
 }: {
   variant?: 'primary' | 'secondary';
@@ -17,6 +18,8 @@ export function Button({
   onClick?: () => void;
   disabled?: boolean;
   className?: string;
+  /** 같은 이름의 버튼이 여러 개일 때 화면 낭독기가 읽을 이름. */
+  'aria-label'?: string;
   children: ReactNode;
 }): ReactNode {
   const cls = `flex h-[32px] shrink-0 items-center justify-center gap-[6px] rounded-sm px-[14px] text-base font-medium ${
@@ -25,11 +28,11 @@ export function Button({
       : 'border border-solid border-border bg-surface text-fg-secondary'
   } ${disabled ? 'cursor-not-allowed opacity-40' : ''} ${className}`;
   return href ? (
-    <a href={href} className={cls}>
+    <a href={href} aria-label={ariaLabel} className={cls}>
       {children}
     </a>
   ) : (
-    <button type={type} onClick={onClick} disabled={disabled} className={cls}>
+    <button type={type} onClick={onClick} disabled={disabled} aria-label={ariaLabel} className={cls}>
       {children}
     </button>
   );

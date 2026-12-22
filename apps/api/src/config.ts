@@ -3,6 +3,9 @@ const DEFAULT_LLM_BASE_URL = 'https://api.z.ai/api/anthropic';
 /** 모델 평가(골든 셋) 결과에 따라 바꾼다. 평가 중에는 LLM_MODEL로 덮어쓴다. */
 const DEFAULT_LLM_MODEL = 'glm-4.5-flash';
 
+/** 운영 웹의 정식 주소. 비밀이 아니다. */
+const DEFAULT_WEB_ORIGIN = 'https://miceplaner.miceplans.com';
+
 /** 실행 환경 설정. process.env를 읽는 시점에 값을 해석해 테스트에서 globalSetup 이후 모듈을 만들 수 있게 한다. */
 export const config = {
   get port(): number {
@@ -98,6 +101,21 @@ export const config = {
   get mcpRequestsPerMinute(): number {
     const configured = Number(process.env.MCP_REQUESTS_PER_MINUTE);
     return Number.isInteger(configured) && configured > 0 ? configured : 60;
+  },
+  /**
+   * 외부 에이전트에 알려 주는 웹 주소(OAuth 발급자, 경로 없음). 사용자는 `<이 주소>/mcp`를 붙여 넣는다.
+   * 에이전트는 붙여 넣은 주소와 서버가 알려 준 주소가 같은지 검사하므로, 운영에서는 정식 웹 주소를 기본값으로 고정한다.
+   * 주소가 바뀌면 MCP_PUBLIC_ORIGIN으로 덮어쓴다. 개발에서는 WEB_ORIGIN의 첫 http(s) 주소를 쓴다.
+   */
+  get mcpPublicOrigin(): string {
+    const fallback = process.env.NODE_ENV === 'production' || process.env.VERCEL
+      ? DEFAULT_WEB_ORIGIN
+      : this.webOrigin.split(',').find((o) => /^https?:\/\//.test(o) && !o.includes('tauri.localhost'));
+    return (process.env.MCP_PUBLIC_ORIGIN || fallback || 'http://localhost:3100').replace(/\/$/, '');
+  },
+  /** 에이전트 자동 등록의 IP당 1시간 한도. 여러 사용자의 요청이 에이전트 회사·웹 프록시의 같은 IP로 모이므로 넉넉히 둔다. */
+  get oauthRegisterIpLimit(): number {
+    return Number(process.env.OAUTH_REGISTER_RATE_LIMIT_IP ?? 200);
   },
   /**
    * AI 질의 SSE 전체 마감(ms). Vercel 함수 최대 실행 시간(60초)에 잘리기 전에 LLM 호출을 중단하고 error 이벤트로 끝낸다.
