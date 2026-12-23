@@ -21,6 +21,17 @@ describe('앱 API 도구 (외부 에이전트, 바로 반영)', () => {
     expect(tool('eventsList')!.annotations.readOnlyHint).toBe(true);
   });
 
+  it('초과·미만 경계는 불리언이 아니라 숫자로 준다 (불리언이면 Claude가 도구를 뺀다)', () => {
+    expect(JSON.stringify(APP_TOOLS.tools)).not.toMatch(/"exclusive(Minimum|Maximum)":(true|false)/);
+    for (const [name, field] of [['itemsAssign', 'expectedVersion'], ['itemsReschedule', 'expectedVersion'], ['itemsSetClientVisible', 'expectedVersion'], ['generalTasksUpdate', 'expectedVersion'], ['docsSetVisibility', 'expectedVersion'], ['eventsSetPublicVisibility', 'version']] as const) {
+      const { body } = tool(name)!.inputSchema.properties as { body: { properties: Record<string, Record<string, unknown>> } };
+      expect(body.properties[field], name).toMatchObject({ type: 'integer', exclusiveMinimum: 0 });
+      expect(body.properties[field], name).not.toHaveProperty('minimum');
+    }
+    const { body } = tool('notificationsMarkRead')!.inputSchema.properties as { body: { properties: { ids: { items: unknown } } } };
+    expect(body.properties.ids.items).toMatchObject({ exclusiveMinimum: 0 });
+  });
+
   it('인자를 요청으로 바꾸고, 경로 값은 인코딩하며, 모르는 query는 거부한다', () => {
     const get = APP_TOOLS.operations.get('itemsGet')!;
     expect(toRequest(get, { id: '../auth/me' })).toEqual({ url: '/items/..%2Fauth%2Fme' });
