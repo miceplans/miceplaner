@@ -25,7 +25,7 @@ export function EventProductsTab({ team, eventId, canEdit, eventName, eventPerio
   const [section, setSection] = useState<Section>('진행상황');
   return (
     <div className="mt-[24px] flex w-full flex-col items-start gap-[24px]">
-      <SegmentControl<Section> options={SECTIONS} value={section} onChange={setSection} />
+      <SegmentControl<Section> options={SECTIONS} value={section} onChange={setSection} size="sm" />
       {section === '진행상황' ? (
         <ProgressTable
           team={team}
